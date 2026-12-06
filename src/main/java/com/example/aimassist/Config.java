@@ -15,7 +15,8 @@ public class Config {
     public double range = 4.5;
     public double fov = 60;
     public double speed = 0.25;      // доля угла, которую доворачиваем за тик (0.02 - 1.0)
-    public int aimPart = 0;          // 0 = голова, 1 = грудь
+    public double smoothness = 0.65;
+    public int aimPart = 0;
     public boolean players = true;
     public boolean mobs = false;
     public boolean visibleOnly = true;

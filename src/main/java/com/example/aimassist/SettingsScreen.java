@@ -80,11 +80,12 @@ public class SettingsScreen extends Screen {
             addButton(new Slider(lx, y + 24, w, "Range", 1, 6, c.range, v -> c.range = v));
             addButton(new Slider(lx, y + 48, w, "FOV", 10, 360, c.fov, v -> c.fov = v));
             addButton(new Slider(lx, y + 72, w, "Speed", 0.02, 1.0, c.speed, v -> c.speed = v));
+            addButton(new Slider(lx, y + 96, w, "Smoothness", 0.0, 0.95, c.smoothness, v -> c.smoothness = v));
             toggle(rx, y, w, "Players", () -> c.players, v -> c.players = v);
             toggle(rx, y + 24, w, "Mobs", () -> c.mobs, v -> c.mobs = v);
             toggle(rx, y + 48, w, "Visible only", () -> c.visibleOnly, v -> c.visibleOnly = v);
             toggle(rx, y + 72, w, "Only on attack", () -> c.onlyWhileAttacking, v -> c.onlyWhileAttacking = v);
-            cycle(lx, y + 96, w, "Aim at", new String[]{"Head", "Chest"}, () -> c.aimPart, v -> c.aimPart = v);
+            cycle(rx, y + 96, w, "Aim at", new String[]{"Head", "Chest"}, () -> c.aimPart, v -> c.aimPart = v);
             rows = 5;
         } else if (page == 1) {
             toggle(lx, y, w, "Trigger Bot (G)", () -> c.triggerEnabled, v -> c.triggerEnabled = v);
