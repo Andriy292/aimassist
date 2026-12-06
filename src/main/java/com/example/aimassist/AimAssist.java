@@ -8,7 +8,11 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
-/** Плавная наводка: вызывается КАЖДЫЙ КАДР, а не раз в тик, поэтому без рывков. */
+/**
+ * Aim Assist / Aura. Работает раз в тик, как в первой версии (она у тебя работала),
+ * но цель "залипает" (не прыгает между целями) и есть мёртвая зона (не дёргается на цели).
+ * Скорость и остальное настраивается как раньше.
+ */
 public class AimAssist {
     private static Entity locked;
 
@@ -30,53 +34,48 @@ public class AimAssist {
         return new float[]{yaw, pitch};
     }
 
-    private static float[] anglesToEntity(Vec3d eye, Entity e, float td) {
-        double x = MathHelper.lerp(td, e.lastRenderX, e.getX());
-        double y = MathHelper.lerp(td, e.lastRenderY, e.getY()) + e.getHeight() * 0.85;
-        double z = MathHelper.lerp(td, e.lastRenderZ, e.getZ());
-        return angles(eye, x, y, z);
+    private static float[] anglesToEntity(Vec3d eye, Entity e) {
+        double y = e.getY() + (Config.I.aimPart == 0 ? (e.getEyeY() - e.getY()) : e.getHeight() * 0.65);
+        return angles(eye, e.getX(), y, e.getZ());
     }
 
-    /** Плавно поворачивает камеру к целевым углам. Возвращает оставшуюся ошибку в градусах. */
-    public static double rotateTo(ClientPlayerEntity me, float vy, float vp, float ty, float tp,
-                                  double dt, double smooth, double maxSpeed) {
-        float dyaw = MathHelper.wrapDegrees(ty - vy);
-        float dpitch = tp - vp;
+    /** Доворачивает камеру к углам на долю k за тик. Возвращает ошибку в градусах до поворота. */
+    public static double step(ClientPlayerEntity me, float ty, float tp, double k) {
+        float dyaw = MathHelper.wrapDegrees(ty - me.yaw);
+        float dpitch = tp - me.pitch;
         double err = Math.hypot(dyaw, dpitch);
-        if (err < 0.3) return err; // уже на цели, не дёргаем
+        if (err < 0.3) return err; // уже на цели
 
-        double alpha = 1.0 - Math.exp(-smooth * dt); // плавное приближение
-        double sy = dyaw * alpha, sp = dpitch * alpha;
-        double mag = Math.hypot(sy, sp), cap = maxSpeed * dt;
-        if (mag > cap) { sy *= cap / mag; sp *= cap / mag; }
-
-        me.changeLookDirection(sy / 0.15, sp / 0.15); // как обычное движение мыши
+        double sy = MathHelper.clamp(dyaw * k, -30.0, 30.0);
+        double sp = MathHelper.clamp(dpitch * k, -30.0, 30.0);
+        me.yaw += (float) sy;
+        me.pitch = MathHelper.clamp(me.pitch + (float) sp, -90.0f, 90.0f);
         return err;
     }
 
-    public static void frame(MinecraftClient mc, float td, double dt) {
+    public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity me = mc.player;
         boolean aura = c.auraEnabled;
-        if (c.oreEnabled || !(c.enabled || aura) || me == null || mc.world == null || mc.currentScreen != null) {
-            locked = null; return;
-        }
-        if (!aura && c.onlyWhileAttacking && !mc.options.keyAttack.isPressed() && !c.triggerEnabled) {
-            locked = null; return;
-        }
-        double fovEff = aura ? 360.0 : c.fov;
 
-        Vec3d eye = me.getCameraPosVec(td);
-        float vy = MathHelper.lerp(td, me.prevYaw, me.yaw);
-        float vp = MathHelper.lerp(td, me.prevPitch, me.pitch);
+        if (me == null || mc.world == null) { locked = null; return; }
+        if (!(c.enabled || aura)) { locked = null; Debug.aim = "off"; return; }
+        if (c.oreEnabled) { locked = null; Debug.aim = "paused (Auto Ore)"; return; }
+        if (mc.currentScreen != null) { locked = null; Debug.aim = "menu open"; return; }
+        if (!aura && c.onlyWhileAttacking && !mc.options.keyAttack.isPressed() && !c.triggerEnabled) {
+            locked = null; Debug.aim = "hold attack button"; return;
+        }
+
+        double fovEff = aura ? 360.0 : c.fov;
+        Vec3d eye = me.getCameraPosVec(1.0f);
 
         Entity target = null;
         float ty = 0, tp = 0;
 
-        // 1) держим текущую цель, пока она подходит (чтобы не прыгало между целями)
+        // 1) держим текущую цель, пока она подходит
         if (locked != null && valid(me, locked)) {
-            float[] a = anglesToEntity(eye, locked, td);
-            double ang = Math.hypot(MathHelper.wrapDegrees(a[0] - vy), a[1] - vp);
+            float[] a = anglesToEntity(eye, locked);
+            double ang = Math.hypot(MathHelper.wrapDegrees(a[0] - me.yaw), a[1] - me.pitch);
             if (ang <= fovEff / 2.0 * 1.5) { target = locked; ty = a[0]; tp = a[1]; }
         }
         // 2) иначе берём ближайшую к прицелу
@@ -84,14 +83,15 @@ public class AimAssist {
             double best = fovEff / 2.0;
             for (Entity e : mc.world.getEntities()) {
                 if (!valid(me, e)) continue;
-                float[] a = anglesToEntity(eye, e, td);
-                double ang = Math.hypot(MathHelper.wrapDegrees(a[0] - vy), a[1] - vp);
+                float[] a = anglesToEntity(eye, e);
+                double ang = Math.hypot(MathHelper.wrapDegrees(a[0] - me.yaw), a[1] - me.pitch);
                 if (ang < best) { best = ang; target = e; ty = a[0]; tp = a[1]; }
             }
         }
         locked = target;
-        if (target == null) return;
+        if (target == null) { Debug.aim = "no target (range " + c.range + ", fov " + (int) fovEff + ")"; return; }
 
-        rotateTo(me, vy, vp, ty, tp, dt, c.smooth, c.maxSpeed);
+        double err = step(me, ty, tp, c.speed);
+        Debug.aim = target.getName().getString() + " off by " + (int) err + " deg";
     }
 }

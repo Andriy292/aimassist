@@ -28,7 +28,7 @@ public class SettingsScreen extends Screen {
         }
         private double val() { return min + (max - min) * value; }
         @Override protected void updateMessage() {
-            setMessage(new LiteralText(name + ": " + String.format("%.1f", val())));
+            setMessage(new LiteralText(name + ": " + String.format("%.2f", val())));
         }
         @Override protected void applyValue() { set.accept(val()); }
     }
@@ -79,21 +79,22 @@ public class SettingsScreen extends Screen {
             toggle(lx, y, w, "Aim Assist (R)", () -> c.enabled, v -> c.enabled = v);
             addButton(new Slider(lx, y + 24, w, "Range", 1, 6, c.range, v -> c.range = v));
             addButton(new Slider(lx, y + 48, w, "FOV", 10, 360, c.fov, v -> c.fov = v));
-            addButton(new Slider(lx, y + 72, w, "Speed", 1, 20, c.smooth, v -> c.smooth = v));
-            addButton(new Slider(lx, y + 96, w, "Max turn/s", 60, 720, c.maxSpeed, v -> c.maxSpeed = v));
+            addButton(new Slider(lx, y + 72, w, "Speed", 0.02, 1.0, c.speed, v -> c.speed = v));
             toggle(rx, y, w, "Players", () -> c.players, v -> c.players = v);
             toggle(rx, y + 24, w, "Mobs", () -> c.mobs, v -> c.mobs = v);
             toggle(rx, y + 48, w, "Visible only", () -> c.visibleOnly, v -> c.visibleOnly = v);
             toggle(rx, y + 72, w, "Only on attack", () -> c.onlyWhileAttacking, v -> c.onlyWhileAttacking = v);
+            cycle(lx, y + 96, w, "Aim at", new String[]{"Head", "Chest"}, () -> c.aimPart, v -> c.aimPart = v);
             rows = 5;
         } else if (page == 1) {
             toggle(lx, y, w, "Trigger Bot (G)", () -> c.triggerEnabled, v -> c.triggerEnabled = v);
             cycle(lx, y + 24, w, "Mode", TriggerBot.MODES, () -> c.triggerMode, v -> c.triggerMode = v);
             addButton(new Slider(lx, y + 48, w, "CPS (1.8 mode)", 1, 20, c.cps, v -> c.cps = v));
+            toggle(lx, y + 72, w, "Direct attack", () -> c.directAttack, v -> c.directAttack = v);
             toggle(rx, y, w, "Aura (K)", () -> c.auraEnabled, v -> c.auraEnabled = v);
             toggle(rx, y + 24, w, "Players", () -> c.players, v -> c.players = v);
             toggle(rx, y + 48, w, "Mobs", () -> c.mobs, v -> c.mobs = v);
-            rows = 3;
+            rows = 4;
         } else if (page == 2) {
             toggle(lx, y, w, "ESP Box", () -> c.espEnabled, v -> c.espEnabled = v);
             cycle(lx, y + 24, w, "ESP Mode", new String[]{"3D", "2D"}, () -> c.espMode, v -> c.espMode = v);
@@ -105,6 +106,7 @@ public class SettingsScreen extends Screen {
             toggle(lx, y, w, "Auto Ore", () -> c.oreEnabled, v -> c.oreEnabled = v);
             cycle(lx, y + 24, w, "Ore", AutoOre.NAMES, () -> c.oreType, v -> c.oreType = v);
             addButton(new Slider(lx, y + 48, w, "Search radius", 4, 20, c.oreRadius, v -> c.oreRadius = v));
+            toggle(rx, y, w, "Debug HUD", () -> c.debug, v -> c.debug = v);
             rows = 3;
         }
 

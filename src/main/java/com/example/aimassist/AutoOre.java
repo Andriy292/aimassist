@@ -4,17 +4,25 @@ import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.PickaxeItem;
+import net.minecraft.text.LiteralText;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 /**
- * Auto Ore: находит выбранную руду рядом, поворачивается к ней, держит кнопку атаки (копает),
- * идёт к ней и прорывает блоки на пути. Добив жилы: после разрушения берёт следующую ближайшую.
+ * Auto Ore: находит выбранную руду рядом, берёт нужную кирку из хотбара, поворачивается к руде,
+ * копает и идёт к ней. Если подходящей кирки нет — ничего не делает и пишет, что нужно.
  */
 public class AutoOre {
     public static final String[] NAMES = {"Coal", "Iron", "Gold", "Redstone", "Lapis",
             "Diamond", "Emerald", "Quartz", "Nether Gold", "Ancient Debris"};
+
+    // Какой уровень кирки нужен: 0 = любая, 1 = каменная+, 2 = железная+, 3 = алмазная+
+    private static final int[] NEED = {0, 1, 2, 2, 1, 2, 2, 0, 0, 3};
+    private static final String[] NEED_NAME = {"любая кирка", "каменная кирка или лучше",
+            "железная кирка или лучше", "алмазная кирка или лучше"};
 
     private static Block[] blocks() {
         return new Block[]{Blocks.COAL_ORE, Blocks.IRON_ORE, Blocks.GOLD_ORE, Blocks.REDSTONE_ORE,
@@ -24,50 +32,77 @@ public class AutoOre {
 
     private static BlockPos target;
     private static int scanCooldown = 0;
+    private static int warnCooldown = 0;
     private static boolean active = false;
 
-    private static Block want() {
-        Block[] b = blocks();
-        int i = Math.max(0, Math.min(b.length - 1, Config.I.oreType));
-        return b[i];
+    private static int index() {
+        return Math.max(0, Math.min(NEED.length - 1, Config.I.oreType));
     }
 
-    /** Раз в тик: поиск цели, копание, ходьба. */
+    /** Ищет в хотбаре подходящую кирку. Возвращает слот или -1. */
+    private static int findPickaxe(ClientPlayerEntity p, int need) {
+        int cur = p.inventory.selectedSlot;
+        if (levelOf(p.inventory.getStack(cur)) >= need) return cur; // уже в руке
+        int best = -1, bestLevel = 99;
+        for (int i = 0; i < 9; i++) {
+            int lv = levelOf(p.inventory.getStack(i));
+            if (lv >= need && lv < bestLevel) { best = i; bestLevel = lv; }
+        }
+        return best;
+    }
+
+    /** Уровень кирки (золотая = как деревянная), -1 если это не кирка. */
+    private static int levelOf(ItemStack s) {
+        if (s == null || s.isEmpty()) return -1;
+        Item it = s.getItem();
+        if (!(it instanceof PickaxeItem)) return -1;
+        return ((PickaxeItem) it).getMaterial().getMiningLevel();
+    }
+
+    /** Раз в тик: поиск цели, поворот, копание, ходьба. */
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity p = mc.player;
-        if (!c.oreEnabled || p == null || mc.world == null || mc.currentScreen != null) { release(mc); return; }
+        if (!c.oreEnabled || p == null || mc.world == null) { Debug.ore = "off"; release(mc); return; }
+        if (mc.currentScreen != null) { Debug.ore = "menu open"; release(mc); return; }
 
-        Block want = want();
+        int i = index();
+        int slot = findPickaxe(p, NEED[i]);
+        if (slot < 0) {
+            Debug.ore = "need: " + NEED_NAME[NEED[i]] + " (in hotbar)";
+            if (--warnCooldown <= 0) {
+                warnCooldown = 60;
+                p.sendMessage(new LiteralText("Auto Ore (" + NAMES[i] + "): нужна " + NEED_NAME[NEED[i]]
+                        + " в хотбаре"), true);
+            }
+            release(mc);
+            return;
+        }
+        if (p.inventory.selectedSlot != slot) p.inventory.selectedSlot = slot;
+
+        Block want = blocks()[i];
         if (target != null && mc.world.getBlockState(target).getBlock() != want) target = null;
         if (target == null && --scanCooldown <= 0) {
             scanCooldown = 10;
             target = scan(mc, p, want, (int) c.oreRadius);
         }
-        if (target == null) { release(mc); return; }
+        if (target == null) { Debug.ore = "no " + NAMES[i] + " ore within " + (int) c.oreRadius; release(mc); return; }
 
         active = true;
         Vec3d center = Vec3d.ofCenter(target);
-        double dist = p.getCameraPosVec(1.0f).distanceTo(center);
+        Vec3d eye = p.getCameraPosVec(1.0f);
+        double dist = eye.distanceTo(center);
+        Debug.ore = NAMES[i] + " at " + target.getX() + " " + target.getY() + " " + target.getZ()
+                + " (" + (int) dist + " m)";
+
+        // поворот к руде
+        float[] a = AimAssist.angles(eye, center.x, center.y, center.z);
+        AimAssist.step(p, a[0], a[1], Math.max(c.speed, 0.3));
 
         mc.options.keyAttack.setPressed(true);                 // копаем всё, что на линии прицела
         boolean walk = dist > 3.6;                             // далеко — идём вперёд
         mc.options.keyForward.setPressed(walk);
         mc.options.keyJump.setPressed(walk && p.horizontalCollision && p.isOnGround());
-    }
-
-    /** Каждый кадр: плавно смотрим на руду. */
-    public static void frame(MinecraftClient mc, float td, double dt) {
-        Config c = Config.I;
-        ClientPlayerEntity me = mc.player;
-        if (!c.oreEnabled || target == null || me == null || mc.world == null || mc.currentScreen != null) return;
-
-        Vec3d eye = me.getCameraPosVec(td);
-        Vec3d ctr = Vec3d.ofCenter(target);
-        float[] a = AimAssist.angles(eye, ctr.x, ctr.y, ctr.z);
-        float vy = MathHelper.lerp(td, me.prevYaw, me.yaw);
-        float vp = MathHelper.lerp(td, me.prevPitch, me.pitch);
-        AimAssist.rotateTo(me, vy, vp, a[0], a[1], dt, c.smooth, c.maxSpeed);
     }
 
     private static BlockPos scan(MinecraftClient mc, ClientPlayerEntity p, Block want, int r) {

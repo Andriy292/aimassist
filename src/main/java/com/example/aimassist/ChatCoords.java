@@ -3,18 +3,21 @@ package com.example.aimassist;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.LiteralText;
+import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import net.minecraft.text.Style;
 
 import java.util.Optional;
 
 /** Дописывает координаты игрока рядом с его ником в чате (если игрок загружен рядом с тобой). */
 public class ChatCoords {
+    private static int calls = 0, matched = 0;
+
     public static Text process(Text message) {
         Config c = Config.I;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (!c.chatCoords || mc.world == null || message == null) return message;
+        calls++;
         try {
             final String s = message.getString();
             PlayerEntity best = null;
@@ -27,7 +30,10 @@ public class ChatCoords {
                     best = p; bestIdx = idx; bestLen = name.length();
                 }
             }
-            if (best == null) return message;
+            if (best == null) {
+                Debug.chat = "messages " + calls + ", no nearby player in text";
+                return message;
+            }
 
             final int cut = bestIdx + bestLen;
             final String coord = " [" + best.getBlockPos().getX() + ", "
@@ -49,8 +55,11 @@ public class ChatCoords {
                 pos[0] = end;
                 return Optional.empty();
             }, Style.EMPTY);
+            matched++;
+            Debug.chat = "messages " + calls + ", coords added " + matched;
             return out;
         } catch (Exception e) {
+            Debug.chat = "error: " + e.getClass().getSimpleName();
             return message;
         }
     }

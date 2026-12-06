@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.GameMenuScreen;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -20,7 +21,6 @@ import java.util.function.Supplier;
 
 public class AimAssistMod implements ClientModInitializer {
     private static KeyBinding toggleKey, menuKey, triggerKey, auraKey;
-    private static long lastNs = 0;
 
     @Override
     public void onInitializeClient() {
@@ -30,26 +30,18 @@ public class AimAssistMod implements ClientModInitializer {
         auraKey = reg("key.aimassist.aura", GLFW.GLFW_KEY_K);
         menuKey = reg("key.aimassist.menu", GLFW.GLFW_KEY_RIGHT_SHIFT);
 
-        // Бинды, Trigger Bot/Aura и Auto Ore — в начале тика
-        ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+        // Всё, что работает по тикам — в конце тика (как в первой, рабочей версии)
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             handleKeys(mc);
+            AimAssist.tick(mc);
             TriggerBot.tick(mc);
             AutoOre.tick(mc);
         });
 
-        // Наводка — каждый кадр (плавно)
-        WorldRenderEvents.START.register(ctx -> {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            long now = System.nanoTime();
-            double dt = lastNs == 0 ? 0.016 : Math.min((now - lastNs) / 1.0e9, 0.1);
-            lastNs = now;
-            AimAssist.frame(mc, ctx.tickDelta(), dt);
-            AutoOre.frame(mc, ctx.tickDelta(), dt);
-        });
-
-        // ESP: камера кадра запоминается после мира, рисуется на HUD
+        // ESP: камера кадра запоминается после мира, рисуется на HUD; рядом экран отладки
         WorldRenderEvents.LAST.register(Esp::capture);
         HudRenderCallback.EVENT.register(Esp::hud);
+        HudRenderCallback.EVENT.register(Debug::hud);
 
         // Кнопки в меню паузы (Esc) — для телефона
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
@@ -68,7 +60,7 @@ public class AimAssistMod implements ClientModInitializer {
                 new KeyBinding(name, InputUtil.Type.KEYSYM, key, "category.aimassist"));
     }
 
-    private static void pauseToggle(net.minecraft.client.gui.screen.Screen screen, int y, String name,
+    private static void pauseToggle(Screen screen, int y, String name,
                                     Supplier<Boolean> get, Consumer<Boolean> set) {
         Screens.getButtons(screen).add(new ButtonWidget(6, y, 120, 20, label(name, get.get()), b -> {
             set.accept(!get.get());
