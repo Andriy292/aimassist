@@ -10,6 +10,9 @@ import net.minecraft.util.math.Vec3d;
 
 public class AimAssist {
     private static Entity locked;
+    private static boolean active = false;
+    private static long lastFrameNs = 0, lastNs = 0;
+    private static double fvy = 0, fvp = 0;
     private static double velYaw = 0, velPitch = 0;
 
     static boolean valid(PlayerEntity me, Entity e) {
@@ -29,9 +32,12 @@ public class AimAssist {
         return new float[]{yaw, pitch};
     }
 
+    private static double aimY(Entity e) {
+        return Config.I.aimPart == 0 ? (e.getEyeY() - e.getY()) : e.getHeight() * 0.65;
+    }
+
     private static float[] anglesToEntity(Vec3d eye, Entity e) {
-        double y = e.getY() + (Config.I.aimPart == 0 ? (e.getEyeY() - e.getY()) : e.getHeight() * 0.65);
-        return angles(eye, e.getX(), y, e.getZ());
+        return angles(eye, e.getX(), e.getY() + aimY(e), e.getZ());
     }
 
     public static double step(ClientPlayerEntity me, float ty, float tp, double k) {
@@ -64,22 +70,72 @@ public class AimAssist {
         return err;
     }
 
-    private static void coast() {
-        velYaw *= 0.5;
-        velPitch *= 0.5;
+    private static double rate(double speed) {
+        double s = Math.min(Math.max(speed, 0.02), 0.98);
+        return -Math.log(1.0 - s) * 20.0;
+    }
+
+    private static void reset() {
+        locked = null;
+        fvy = fvp = 0;
+        velYaw = velPitch = 0;
+    }
+
+    public static void frame(MinecraftClient mc, float td) {
+        long now = System.nanoTime();
+        double dt = lastNs == 0 ? 0.016 : Math.min(Math.max((now - lastNs) / 1.0e9, 0.001), 0.1);
+        lastNs = now;
+        lastFrameNs = now;
+
+        ClientPlayerEntity me = mc.player;
+        Entity t = locked;
+        if (!active || t == null || me == null || mc.world == null || mc.currentScreen != null || !t.isAlive()) {
+            fvy = fvp = 0;
+            return;
+        }
+        Config c = Config.I;
+
+        Vec3d eye = me.getCameraPosVec(td);
+        double x = MathHelper.lerp(td, t.lastRenderX, t.getX());
+        double y = MathHelper.lerp(td, t.lastRenderY, t.getY()) + aimY(t);
+        double z = MathHelper.lerp(td, t.lastRenderZ, t.getZ());
+        float[] a = angles(eye, x, y, z);
+
+        double ey = MathHelper.wrapDegrees(a[0] - me.getYaw(td));
+        double ep = a[1] - me.getPitch(td);
+        double err = Math.hypot(ey, ep);
+
+        double r = rate(c.speed);
+        double amax = 150.0 + 5000.0 * Math.pow(1.0 - c.smoothness, 2.0);
+        double vmax = 720.0;
+
+        double dvy = 0, dvp = 0;
+        if (err > 0.05) {
+            double sp = Math.min(Math.min(r * err, Math.sqrt(2.0 * amax * err)), vmax);
+            dvy = ey / err * sp;
+            dvp = ep / err * sp;
+        }
+        double ay = dvy - fvy, ap = dvp - fvp;
+        double am = Math.hypot(ay, ap), lim = amax * dt;
+        if (am > lim) { ay *= lim / am; ap *= lim / am; }
+        fvy += ay;
+        fvp += ap;
+
+        me.changeLookDirection(fvy * dt / 0.15, fvp * dt / 0.15);
     }
 
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity me = mc.player;
         boolean aura = c.auraEnabled;
+        active = false;
 
-        if (me == null || mc.world == null) { locked = null; velYaw = velPitch = 0; return; }
-        if (!(c.enabled || aura)) { locked = null; velYaw = velPitch = 0; Debug.aim = "off"; return; }
-        if (c.oreEnabled) { locked = null; velYaw = velPitch = 0; Debug.aim = "paused (Auto Ore)"; return; }
-        if (mc.currentScreen != null) { locked = null; velYaw = velPitch = 0; Debug.aim = "menu open"; return; }
+        if (me == null || mc.world == null) { reset(); return; }
+        if (!(c.enabled || aura)) { reset(); Debug.aim = "off"; return; }
+        if (c.oreEnabled) { reset(); Debug.aim = "paused (Auto Ore)"; return; }
+        if (mc.currentScreen != null) { reset(); Debug.aim = "menu open"; return; }
         if (!aura && c.onlyWhileAttacking && !mc.options.keyAttack.isPressed() && !c.triggerEnabled) {
-            locked = null; coast(); Debug.aim = "hold attack button"; return;
+            locked = null; Debug.aim = "hold attack button"; return;
         }
 
         double fovEff = aura ? 360.0 : c.fov;
@@ -102,9 +158,17 @@ public class AimAssist {
             }
         }
         locked = target;
-        if (target == null) { coast(); Debug.aim = "no target (range " + c.range + ", fov " + (int) fovEff + ")"; return; }
+        if (target == null) {
+            fvy = fvp = 0;
+            Debug.aim = "no target (range " + c.range + ", fov " + (int) fovEff + ")";
+            return;
+        }
+        active = true;
 
-        double err = smoothStep(me, ty, tp);
-        Debug.aim = target.getName().getString() + " off by " + (int) err + " deg";
+        boolean frameAlive = System.nanoTime() - lastFrameNs < 250_000_000L;
+        double err = frameAlive
+                ? Math.hypot(MathHelper.wrapDegrees(ty - me.yaw), tp - me.pitch)
+                : smoothStep(me, ty, tp);
+        Debug.aim = target.getName().getString() + " off by " + (int) err + " deg" + (frameAlive ? "" : " (tick mode)");
     }
 }

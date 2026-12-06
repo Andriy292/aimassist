@@ -41,6 +41,7 @@ public class AimAssistMod implements ClientModInitializer {
         // ESP: камера кадра запоминается после мира, рисуется на HUD; рядом экран отладки
         WorldRenderEvents.LAST.register(Esp::capture);
         HudRenderCallback.EVENT.register(Esp::hud);
+        HudRenderCallback.EVENT.register((ms, td) -> AimAssist.frame(MinecraftClient.getInstance(), td));
         HudRenderCallback.EVENT.register(Debug::hud);
 
         // Кнопки в меню паузы (Esc) — для телефона
