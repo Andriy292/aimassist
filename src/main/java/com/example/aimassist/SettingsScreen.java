@@ -12,6 +12,7 @@ import java.util.function.Supplier;
 
 public class SettingsScreen extends Screen {
     private final Screen parent;
+    private static int page = 0; // 0 = Aim, 1 = Trigger, 2 = Visual
 
     public SettingsScreen(Screen parent) {
         super(new LiteralText("Aim Assist"));
@@ -27,7 +28,7 @@ public class SettingsScreen extends Screen {
         }
         private double val() { return min + (max - min) * value; }
         @Override protected void updateMessage() {
-            setMessage(new LiteralText(name + ": " + String.format("%.2f", val())));
+            setMessage(new LiteralText(name + ": " + String.format("%.1f", val())));
         }
         @Override protected void applyValue() { set.accept(val()); }
     }
@@ -38,33 +39,69 @@ public class SettingsScreen extends Screen {
             b.setMessage(label(name, get.get()));
         }));
     }
+
     private static Text label(String n, boolean v) { return new LiteralText(n + ": " + (v ? "ON" : "OFF")); }
+
+    private void tab(int x, int y, int w, String name, int index) {
+        addButton(new ButtonWidget(x, y, w, 20,
+                new LiteralText(page == index ? "[ " + name + " ]" : name), b -> {
+            page = index;
+            init(client, width, height); // перерисовать вкладку
+        }));
+    }
 
     @Override
     protected void init() {
         Config c = Config.I;
-        // Две колонки — помещается даже на маленьком экране телефона
         int w = 150, gap = 8;
         int lx = width / 2 - w - gap / 2, rx = width / 2 + gap / 2;
-        int y = Math.max(24, height / 2 - 60);
+        int y0 = Math.max(24, height / 2 - 84);
 
-        toggle(lx, y, w, "Aim Assist", () -> c.enabled, v -> c.enabled = v);
-        addButton(new Slider(lx, y + 24, w, "Range", 1, 6, c.range, v -> c.range = v));
-        addButton(new Slider(lx, y + 48, w, "FOV", 10, 360, c.fov, v -> c.fov = v));
-        addButton(new Slider(lx, y + 72, w, "Speed", 0.02, 1, c.speed, v -> c.speed = v));
+        // вкладки
+        int tw = 98;
+        tab(width / 2 - tw - tw / 2 - 4, y0, tw, "Aim", 0);
+        tab(width / 2 - tw / 2, y0, tw, "Trigger", 1);
+        tab(width / 2 + tw / 2 + 4, y0, tw, "Visual", 2);
 
-        toggle(rx, y, w, "Players", () -> c.players, v -> c.players = v);
-        toggle(rx, y + 24, w, "Mobs", () -> c.mobs, v -> c.mobs = v);
-        toggle(rx, y + 48, w, "Visible only", () -> c.visibleOnly, v -> c.visibleOnly = v);
-        toggle(rx, y + 72, w, "Only on attack", () -> c.onlyWhileAttacking, v -> c.onlyWhileAttacking = v);
+        int y = y0 + 28;
+        int rows = 4;
 
-        addButton(new ButtonWidget(width / 2 - 100, y + 102, 200, 20, new LiteralText("Done"), b -> onClose()));
+        if (page == 0) {
+            toggle(lx, y, w, "Aim Assist", () -> c.enabled, v -> c.enabled = v);
+            addButton(new Slider(lx, y + 24, w, "Range", 1, 6, c.range, v -> c.range = v));
+            addButton(new Slider(lx, y + 48, w, "FOV", 10, 360, c.fov, v -> c.fov = v));
+            addButton(new Slider(lx, y + 72, w, "Speed", 1, 20, c.smooth, v -> c.smooth = v));
+            addButton(new Slider(lx, y + 96, w, "Max turn/s", 60, 720, c.maxSpeed, v -> c.maxSpeed = v));
+            toggle(rx, y, w, "Players", () -> c.players, v -> c.players = v);
+            toggle(rx, y + 24, w, "Mobs", () -> c.mobs, v -> c.mobs = v);
+            toggle(rx, y + 48, w, "Visible only", () -> c.visibleOnly, v -> c.visibleOnly = v);
+            toggle(rx, y + 72, w, "Only on attack", () -> c.onlyWhileAttacking, v -> c.onlyWhileAttacking = v);
+            rows = 5;
+        } else if (page == 1) {
+            toggle(lx, y, w, "Trigger Bot (G)", () -> c.triggerEnabled, v -> c.triggerEnabled = v);
+            addButton(new ButtonWidget(lx, y + 24, w, 20,
+                    new LiteralText("Mode: " + TriggerBot.MODES[c.triggerMode]), b -> {
+                c.triggerMode = (c.triggerMode + 1) % TriggerBot.MODES.length;
+                b.setMessage(new LiteralText("Mode: " + TriggerBot.MODES[c.triggerMode]));
+            }));
+            addButton(new Slider(lx, y + 48, w, "CPS (1.8 mode)", 1, 20, c.cps, v -> c.cps = v));
+            toggle(rx, y, w, "Players", () -> c.players, v -> c.players = v);
+            toggle(rx, y + 24, w, "Mobs", () -> c.mobs, v -> c.mobs = v);
+            rows = 3;
+        } else {
+            toggle(lx, y, w, "ESP Box", () -> c.espEnabled, v -> c.espEnabled = v);
+            toggle(rx, y, w, "ESP Players", () -> c.espPlayers, v -> c.espPlayers = v);
+            toggle(rx, y + 24, w, "ESP Mobs", () -> c.espMobs, v -> c.espMobs = v);
+            rows = 2;
+        }
+
+        addButton(new ButtonWidget(width / 2 - 100, y + rows * 24 + 4, 200, 20, new LiteralText("Done"), b -> onClose()));
     }
 
     @Override
     public void render(MatrixStack m, int mx, int my, float d) {
         renderBackground(m);
-        drawCenteredText(m, textRenderer, title, width / 2, Math.max(6, height / 2 - 60 - 16), 0xFFFFFF);
+        drawCenteredText(m, textRenderer, title, width / 2, Math.max(6, height / 2 - 84 - 14), 0xFFFFFF);
         super.render(m, mx, my, d);
     }
 

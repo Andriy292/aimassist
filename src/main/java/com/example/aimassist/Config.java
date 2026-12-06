@@ -10,14 +10,26 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class Config {
+    // Aim Assist
     public boolean enabled = false;
     public double range = 4.5;
     public double fov = 60;
-    public double speed = 0.25;
+    public double smooth = 6.0;      // скорость сглаживания (больше = быстрее подтягивает)
+    public double maxSpeed = 240;    // максимум градусов в секунду
     public boolean players = true;
     public boolean mobs = false;
     public boolean visibleOnly = true;
     public boolean onlyWhileAttacking = true;
+
+    // Trigger Bot
+    public boolean triggerEnabled = false;
+    public int triggerMode = 0;      // 0 = 1.8 spam, 1 = 1.9 cooldown, 2 = 1.9 crits
+    public double cps = 10;
+
+    // ESP
+    public boolean espEnabled = false;
+    public boolean espPlayers = true;
+    public boolean espMobs = false;
 
     public static Config I = new Config();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

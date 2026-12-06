@@ -1,5 +1,6 @@
 {
   "key.aimassist.toggle": "Toggle Aim Assist",
-  "key.aimassist.menu": "Aim Assist Settings",
+  "key.aimassist.trigger": "Toggle Trigger Bot",
+  "key.aimassist.menu": "Settings Menu",
   "category.aimassist": "Aim Assist"
 }

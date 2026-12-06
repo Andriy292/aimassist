@@ -3,7 +3,7 @@
   "id": "aimassist",
   "version": "${version}",
   "name": "Aim Assist",
-  "description": "Aim assist with keybind and settings screen.",
+  "description": "Aim assist, trigger bot and ESP with keybinds and settings screen.",
   "environment": "client",
   "entrypoints": { "client": ["com.example.aimassist.AimAssistMod"] },
   "depends": { "fabricloader": ">=0.11.0", "fabric": "*", "minecraft": "1.16.x" }
