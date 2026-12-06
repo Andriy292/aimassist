@@ -3,8 +3,9 @@
   "id": "aimassist",
   "version": "${version}",
   "name": "Aim Assist",
-  "description": "Aim assist, trigger bot and ESP with keybinds and settings screen.",
+  "description": "Aim assist, trigger bot, aura, ESP, chat coordinates and auto ore with keybinds and a settings screen.",
   "environment": "client",
   "entrypoints": { "client": ["com.example.aimassist.AimAssistMod"] },
+  "mixins": ["aimassist.mixins.json"],
   "depends": { "fabricloader": ">=0.11.0", "fabric": "*", "minecraft": "1.16.x" }
 }

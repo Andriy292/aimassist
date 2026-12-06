@@ -21,15 +21,23 @@ public class Config {
     public boolean visibleOnly = true;
     public boolean onlyWhileAttacking = true;
 
-    // Trigger Bot
+    // Trigger Bot / Aura
     public boolean triggerEnabled = false;
     public int triggerMode = 0;      // 0 = 1.8 spam, 1 = 1.9 cooldown, 2 = 1.9 crits
     public double cps = 10;
+    public boolean auraEnabled = false;
 
-    // ESP
+    // Visual
     public boolean espEnabled = false;
+    public int espMode = 0;          // 0 = 3D box, 1 = 2D box
     public boolean espPlayers = true;
     public boolean espMobs = false;
+    public boolean chatCoords = false;
+
+    // Auto Ore
+    public boolean oreEnabled = false;
+    public int oreType = 5;          // индекс в AutoOre.NAMES (5 = алмазы)
+    public double oreRadius = 10;
 
     public static Config I = new Config();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

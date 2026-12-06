@@ -10,7 +10,10 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 
-/** Бьёт, когда прицел на цели. Нажимает настоящую кнопку атаки (без отправки пакетов). */
+/**
+ * Бьёт, когда прицел на цели. Нажимает настоящую кнопку атаки (без отправки пакетов).
+ * Aura (K) = Aim Assist на все 360° + этот же триггер.
+ */
 public class TriggerBot {
     private static long nextAttackMs = 0;
 
@@ -19,7 +22,8 @@ public class TriggerBot {
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity p = mc.player;
-        if (!c.triggerEnabled || p == null || mc.world == null || mc.currentScreen != null) return;
+        if (!(c.triggerEnabled || c.auraEnabled) || c.oreEnabled) return;
+        if (p == null || mc.world == null || mc.currentScreen != null) return;
         if (mc.crosshairTarget == null || mc.crosshairTarget.getType() != HitResult.Type.ENTITY) return;
 
         Entity t = ((EntityHitResult) mc.crosshairTarget).getEntity();
