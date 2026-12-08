@@ -5,9 +5,10 @@
   "compatibilityLevel": "JAVA_8",
   "client": [
     "ChatHudMixin",
-    "GameRendererAccessor"
+    "GameRendererAccessor",
+    "BackgroundRendererMixin"
   ],
   "injectors": {
-    "defaultRequire": 1
+    "defaultRequire": 0
   }
 }

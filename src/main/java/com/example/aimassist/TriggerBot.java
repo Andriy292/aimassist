@@ -64,6 +64,7 @@ public class TriggerBot {
             // нажимаем кнопку атаки так, как будто её нажал игрок
             KeyBinding.onKeyPressed(KeyBindingHelper.getBoundKeyOf(mc.options.keyAttack));
         }
+        Feedback.lastAttackMs = System.currentTimeMillis();
         fired++;
         Debug.trig = "HIT " + t.getName().getString() + " (fired " + fired + ")";
     }

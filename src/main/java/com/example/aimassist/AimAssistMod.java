@@ -1,6 +1,7 @@
 package com.example.aimassist;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
@@ -30,29 +31,38 @@ public class AimAssistMod implements ClientModInitializer {
         auraKey = reg("key.aimassist.aura", GLFW.GLFW_KEY_K);
         menuKey = reg("key.aimassist.menu", GLFW.GLFW_KEY_RIGHT_SHIFT);
 
-        // Всё, что работает по тикам — в конце тика (как в первой, рабочей версии)
+        // Всё, что работает по тикам
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             handleKeys(mc);
             AimAssist.tick(mc);
             TriggerBot.tick(mc);
             AutoOre.tick(mc);
+            PlayerMods.tick(mc);
+            XRay.tick(mc);
+            Trail.tick(mc);
+            FpsBoost.tick(mc);
+            Feedback.tick(mc);
         });
 
-        // ESP: камера кадра запоминается после мира, рисуется на HUD; рядом экран отладки
+        // Покадровые вещи: камера кадра для оверлея, плавная наводка, HUD
         WorldRenderEvents.LAST.register(Esp::capture);
         HudRenderCallback.EVENT.register(Esp::hud);
         HudRenderCallback.EVENT.register((ms, td) -> AimAssist.frame(MinecraftClient.getInstance(), td));
+        HudRenderCallback.EVENT.register(Hud::hud);
         HudRenderCallback.EVENT.register(Debug::hud);
+
+        // При выходе возвращаем настройки графики (если был FPS Boost)
+        ClientLifecycleEvents.CLIENT_STOPPING.register(c -> FpsBoost.restore(c, false));
 
         // Кнопки в меню паузы (Esc) — для телефона
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof GameMenuScreen)) return;
-            pauseToggle(screen, 6, "Aim Assist", () -> Config.I.enabled, v -> Config.I.enabled = v);
-            pauseToggle(screen, 30, "Trigger", () -> Config.I.triggerEnabled, v -> Config.I.triggerEnabled = v);
-            pauseToggle(screen, 54, "Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
-            pauseToggle(screen, 78, "Auto Ore", () -> Config.I.oreEnabled, v -> Config.I.oreEnabled = v);
-            Screens.getButtons(screen).add(new ButtonWidget(6, 102, 120, 20,
-                    new LiteralText("Settings"), b -> client.openScreen(new SettingsScreen(screen))));
+            Screens.getButtons(screen).add(new ButtonWidget(6, 6, 120, 20,
+                    new LiteralText("Sder alpha"), b -> client.openScreen(new SderMenu(screen))));
+            pauseToggle(screen, 30, "Aim Assist", () -> Config.I.enabled, v -> Config.I.enabled = v);
+            pauseToggle(screen, 54, "Trigger", () -> Config.I.triggerEnabled, v -> Config.I.triggerEnabled = v);
+            pauseToggle(screen, 78, "Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
+            pauseToggle(screen, 102, "Auto Ore", () -> Config.I.oreEnabled, v -> Config.I.oreEnabled = v);
         });
     }
 
@@ -84,6 +94,6 @@ public class AimAssistMod implements ClientModInitializer {
         while (toggleKey.wasPressed()) flip(mc, "Aim Assist", () -> Config.I.enabled, v -> Config.I.enabled = v);
         while (triggerKey.wasPressed()) flip(mc, "Trigger Bot", () -> Config.I.triggerEnabled, v -> Config.I.triggerEnabled = v);
         while (auraKey.wasPressed()) flip(mc, "Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
-        while (menuKey.wasPressed()) mc.openScreen(new SettingsScreen(null));
+        while (menuKey.wasPressed()) mc.openScreen(new SderMenu(null));
     }
 }

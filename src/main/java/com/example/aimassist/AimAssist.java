@@ -12,15 +12,15 @@ public class AimAssist {
     private static Entity locked;
     private static boolean active = false;
     private static long lastFrameNs = 0, lastNs = 0;
-    private static double fvy = 0, fvp = 0;
-    private static double velYaw = 0, velPitch = 0;
+    private static double fvy = 0, fvp = 0;          // скорость поворота по кадрам, град/сек
+    private static double velYaw = 0, velPitch = 0;  // запасной режим (по тикам)
 
     static boolean valid(PlayerEntity me, Entity e) {
         Config c = Config.I;
         if (e == me || !(e instanceof LivingEntity) || !e.isAlive()) return false;
         boolean pl = e instanceof PlayerEntity;
         if (pl ? !c.players : !c.mobs) return false;
-        if (me.distanceTo(e) > c.range) return false;
+        if (me.distanceTo(e) > (c.auraEnabled ? c.auraRange : c.range)) return false;
         if (c.visibleOnly && !me.canSee(e)) return false;
         return true;
     }
@@ -40,6 +40,7 @@ public class AimAssist {
         return angles(eye, e.getX(), e.getY() + aimY(e), e.getZ());
     }
 
+    /** Простой доворот за тик (используется Auto Ore). */
     public static double step(ClientPlayerEntity me, float ty, float tp, double k) {
         float dyaw = MathHelper.wrapDegrees(ty - me.yaw);
         float dpitch = tp - me.pitch;
@@ -52,6 +53,7 @@ public class AimAssist {
         return err;
     }
 
+    /** Запасной плавный режим по тикам (если покадровый не работает). */
     public static double smoothStep(ClientPlayerEntity me, float ty, float tp) {
         Config c = Config.I;
         float dyaw = MathHelper.wrapDegrees(ty - me.yaw);
@@ -72,8 +74,11 @@ public class AimAssist {
 
     private static double rate(double speed) {
         double s = Math.min(Math.max(speed, 0.02), 0.98);
-        return -Math.log(1.0 - s) * 20.0;
+        return -Math.log(1.0 - s) * 20.0; // та же скорость сходимости, что "доля за тик", но в секундах
     }
+
+    /** Текущая цель наводки (для Target HUD и эффектов). */
+    public static Entity target() { return active ? locked : null; }
 
     private static void reset() {
         locked = null;
@@ -81,6 +86,10 @@ public class AimAssist {
         velYaw = velPitch = 0;
     }
 
+    /**
+     * КАЖДЫЙ КАДР: камера плавно разгоняется к цели и плавно тормозит у неё.
+     * Скорость ограничена ускорением (Smoothness) и "кривой торможения", поэтому нет рывков и перелёта.
+     */
     public static void frame(MinecraftClient mc, float td) {
         long now = System.nanoTime();
         double dt = lastNs == 0 ? 0.016 : Math.min(Math.max((now - lastNs) / 1.0e9, 0.001), 0.1);
@@ -106,7 +115,7 @@ public class AimAssist {
         double err = Math.hypot(ey, ep);
 
         double r = rate(c.speed);
-        double amax = 150.0 + 5000.0 * Math.pow(1.0 - c.smoothness, 2.0);
+        double amax = 150.0 + 5000.0 * Math.pow(1.0 - c.smoothness, 2.0); // град/сек^2
         double vmax = 720.0;
 
         double dvy = 0, dvp = 0;
@@ -121,9 +130,10 @@ public class AimAssist {
         fvy += ay;
         fvp += ap;
 
-        me.changeLookDirection(fvy * dt / 0.15, fvp * dt / 0.15);
+        me.changeLookDirection(fvy * dt / 0.15, fvp * dt / 0.15); // как обычное движение мыши
     }
 
+    /** Раз в тик: выбор цели и проверки. Если покадровый режим не запущен — крутит сам. */
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity me = mc.player;
@@ -138,7 +148,7 @@ public class AimAssist {
             locked = null; Debug.aim = "hold attack button"; return;
         }
 
-        double fovEff = aura ? 360.0 : c.fov;
+        double fovEff = aura ? c.auraFov : c.fov;
         Vec3d eye = me.getCameraPosVec(1.0f);
         Entity target = null;
         float ty = 0, tp = 0;
