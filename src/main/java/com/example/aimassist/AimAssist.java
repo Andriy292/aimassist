@@ -17,10 +17,16 @@ public class AimAssist {
 
     static boolean valid(PlayerEntity me, Entity e) {
         Config c = Config.I;
+        boolean auraCam = c.auraEnabled && c.auraMode == 1;
+        return valid(me, e, auraCam ? c.auraRange : c.range);
+    }
+
+    static boolean valid(PlayerEntity me, Entity e, double range) {
+        Config c = Config.I;
         if (e == me || !(e instanceof LivingEntity) || !e.isAlive()) return false;
         boolean pl = e instanceof PlayerEntity;
         if (pl ? !c.players : !c.mobs) return false;
-        if (me.distanceTo(e) > (c.auraEnabled ? c.auraRange : c.range)) return false;
+        if (me.distanceTo(e) > range) return false;
         if (c.visibleOnly && !me.canSee(e)) return false;
         return true;
     }
@@ -137,12 +143,12 @@ public class AimAssist {
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity me = mc.player;
-        boolean aura = c.auraEnabled;
+        boolean aura = c.auraEnabled && c.auraMode == 1;   // Aura в режиме Silent камеру не трогает
         active = false;
 
         if (me == null || mc.world == null) { reset(); return; }
         if (!(c.enabled || aura)) { reset(); Debug.aim = "off"; return; }
-        if (c.oreEnabled) { reset(); Debug.aim = "paused (Auto Ore)"; return; }
+        if (c.oreEnabled || c.bridgeEnabled) { reset(); Debug.aim = "paused (Ore/Bridge)"; return; }
         if (mc.currentScreen != null) { reset(); Debug.aim = "menu open"; return; }
         if (!aura && c.onlyWhileAttacking && !mc.options.keyAttack.isPressed() && !c.triggerEnabled) {
             locked = null; Debug.aim = "hold attack button"; return;

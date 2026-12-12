@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_8",
   "client": [
     "ChatHudMixin",
+    "ClientPlayerEntityMixin",
+    "GameRendererMixin",
     "GameRendererAccessor",
     "BackgroundRendererMixin"
   ],

@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class AimAssistMod implements ClientModInitializer {
-    private static KeyBinding toggleKey, menuKey, triggerKey, auraKey;
+    public static KeyBinding toggleKey, menuKey, triggerKey, auraKey, zoomKey, fireworkKey;
 
     @Override
     public void onInitializeClient() {
@@ -29,23 +29,36 @@ public class AimAssistMod implements ClientModInitializer {
         toggleKey = reg("key.aimassist.toggle", GLFW.GLFW_KEY_R);
         triggerKey = reg("key.aimassist.trigger", GLFW.GLFW_KEY_G);
         auraKey = reg("key.aimassist.aura", GLFW.GLFW_KEY_K);
+        zoomKey = reg("key.aimassist.zoom", GLFW.GLFW_KEY_Z);
+        fireworkKey = reg("key.aimassist.firework", GLFW.GLFW_KEY_V);
         menuKey = reg("key.aimassist.menu", GLFW.GLFW_KEY_RIGHT_SHIFT);
+        Zoom.key = zoomKey;
 
         // Всё, что работает по тикам
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             handleKeys(mc);
+            Silent.tickStart();
+            Sneak.begin();
+            SafeWalk.tick(mc);
+            AutoBridge.tick(mc);
             AimAssist.tick(mc);
+            Aura.tick(mc);
+            ElytraTarget.tick(mc);
             TriggerBot.tick(mc);
             AutoOre.tick(mc);
+            Sneak.apply(mc);
+            Silent.tickEnd();
             PlayerMods.tick(mc);
+            AutoArmor.tick(mc);
             XRay.tick(mc);
             Trail.tick(mc);
             FpsBoost.tick(mc);
             Feedback.tick(mc);
         });
 
-        // Покадровые вещи: камера кадра для оверлея, плавная наводка, HUD
+        // Покадровые вещи: камера кадра для оверлея, плавная наводка, zoom, HUD
         WorldRenderEvents.LAST.register(Esp::capture);
+        HudRenderCallback.EVENT.register((ms, td) -> Zoom.frame(MinecraftClient.getInstance()));
         HudRenderCallback.EVENT.register(Esp::hud);
         HudRenderCallback.EVENT.register((ms, td) -> AimAssist.frame(MinecraftClient.getInstance(), td));
         HudRenderCallback.EVENT.register(Hud::hud);
@@ -62,7 +75,8 @@ public class AimAssistMod implements ClientModInitializer {
             pauseToggle(screen, 30, "Aim Assist", () -> Config.I.enabled, v -> Config.I.enabled = v);
             pauseToggle(screen, 54, "Trigger", () -> Config.I.triggerEnabled, v -> Config.I.triggerEnabled = v);
             pauseToggle(screen, 78, "Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
-            pauseToggle(screen, 102, "Auto Ore", () -> Config.I.oreEnabled, v -> Config.I.oreEnabled = v);
+            pauseToggle(screen, 102, "Auto Bridge", () -> Config.I.bridgeEnabled, v -> Config.I.bridgeEnabled = v);
+            pauseToggle(screen, 126, "Auto Ore", () -> Config.I.oreEnabled, v -> Config.I.oreEnabled = v);
         });
     }
 
@@ -94,6 +108,7 @@ public class AimAssistMod implements ClientModInitializer {
         while (toggleKey.wasPressed()) flip(mc, "Aim Assist", () -> Config.I.enabled, v -> Config.I.enabled = v);
         while (triggerKey.wasPressed()) flip(mc, "Trigger Bot", () -> Config.I.triggerEnabled, v -> Config.I.triggerEnabled = v);
         while (auraKey.wasPressed()) flip(mc, "Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
+        while (fireworkKey.wasPressed()) ElytraTarget.fireworkRequested = true;
         while (menuKey.wasPressed()) mc.openScreen(new SderMenu(null));
     }
 }

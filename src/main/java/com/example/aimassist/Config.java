@@ -28,7 +28,8 @@ public class Config {
     public boolean directAttack = false;
 
     public boolean auraEnabled = false;
-    public double auraRange = 4.2;           // в блоках
+    public int auraMode = 0;                 // 0 = Silent (поворот игроком, камера не двигается), 1 = Camera
+    public double auraRange = 3.0;           // в блоках
     public double auraFov = 360;
 
     public boolean targetHud = true;
@@ -50,6 +51,10 @@ public class Config {
     public boolean chatCoords = false;
     public boolean fpsCounter = true;
     public boolean watermark = true;
+    public boolean pingCounter = true;
+    public boolean keybindHud = true;
+    public boolean zoomEnabled = true;
+    public double zoomFactor = 4.0;          // клавиша Z
 
     // ---------- World ----------
     public boolean xray = false;
@@ -71,6 +76,18 @@ public class Config {
     public double flySpeed = 1.0;
     public boolean jumpEnabled = false;
     public double jumpMult = 1.5;
+    public boolean bridgeEnabled = false;    // Auto Bridge
+    public int bridgeMode = 1;               // 0 = Legit, 1 = Normal, 2 = Super
+    public double bridgeLook = 1000;         // сколько мс голова смотрит на поставленный блок
+    public boolean bridgeDirect = false;     // запасной способ, если нажатием кнопки не попасть в грань
+    public boolean safeWalk = false;
+    public boolean autoArmor = false;
+    public boolean elytraTarget = false;
+    public double elytraRange = 60;
+    public boolean elytraAutoFirework = true;
+    public double elytraMinSpeed = 1.0;      // блоков за тик
+    public boolean elytraAutoSword = true;
+    public boolean elytraAttack = true;
 
     // ---------- Settings ----------
     public boolean debug = false;
@@ -93,7 +110,7 @@ public class Config {
         c.speed = cl(c.speed, 0.02, 1.0, 0.25);
         c.smoothness = cl(c.smoothness, 0, 0.95, 0.65);
         c.cps = cl(c.cps, 1, 20, 10);
-        c.auraRange = cl(c.auraRange, 1, 6, 4.2);
+        c.auraRange = cl(c.auraRange, 1, 6, 3.0);
         c.auraFov = cl(c.auraFov, 30, 360, 360);
         c.hitVolume = cl(c.hitVolume, 0, 2, 1.0);
         c.xrayRadius = cl(c.xrayRadius, 6, 24, 16);
@@ -105,6 +122,12 @@ public class Config {
         c.speedMult = cl(c.speedMult, 1, 3, 1.5);
         c.flySpeed = cl(c.flySpeed, 0.5, 5, 1.0);
         c.jumpMult = cl(c.jumpMult, 1, 3, 1.5);
+        c.zoomFactor = cl(c.zoomFactor, 1.5, 10, 4.0);
+        c.bridgeLook = cl(c.bridgeLook, 0, 2000, 1000);
+        c.elytraRange = cl(c.elytraRange, 10, 100, 60);
+        c.elytraMinSpeed = cl(c.elytraMinSpeed, 0.3, 2.0, 1.0);
+        if (c.bridgeMode < 0 || c.bridgeMode > 2) c.bridgeMode = 1;
+        if (c.auraMode < 0 || c.auraMode > 1) c.auraMode = 0;
         if (c.triggerMode < 0 || c.triggerMode > 2) c.triggerMode = 0;
         if (c.espMode < 0 || c.espMode > 1) c.espMode = 0;
         if (c.aimPart < 0 || c.aimPart > 1) c.aimPart = 0;
@@ -136,6 +159,8 @@ public class Config {
             I.oreEnabled = false;
             I.flyEnabled = false;
             I.fpsBoost = false;
+            I.bridgeEnabled = false;
+            I.elytraTarget = false;
         }
     }
 

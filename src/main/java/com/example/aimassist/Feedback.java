@@ -12,6 +12,10 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.math.Box;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.Random;
 
 /** Звук удара и эффект убийства. Следит за тем, кого ты сейчас бьёшь. */
@@ -26,12 +30,46 @@ public class Feedback {
     private static boolean deathHandled = false;
     private static final Random RND = new Random();
 
+    // история здоровья игроков рядом: id -> список {время мс, hp}
+    private static final Map<Integer, ArrayList<float[]>> HIST = new HashMap<>();
+    private static int sampleTick = 0;
+
+    private static void sample(MinecraftClient mc, long now) {
+        if (++sampleTick < 20) return;
+        sampleTick = 0;
+        for (net.minecraft.entity.player.PlayerEntity e : mc.world.getPlayers()) {
+            ArrayList<float[]> l = HIST.computeIfAbsent(e.getEntityId(), k -> new ArrayList<>());
+            l.add(new float[]{(float) ((now / 1000L) % 1000000L), e.getHealth()});
+            while (l.size() > 90) l.remove(0);
+        }
+        Iterator<Map.Entry<Integer, ArrayList<float[]>>> it = HIST.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<Integer, ArrayList<float[]>> en = it.next();
+            if (mc.world.getEntityById(en.getKey()) == null) it.remove();
+        }
+    }
+
+    /** HP цели примерно минуту назад, либо -1, если истории ещё нет. */
+    public static float hpAgo(Entity e, long nowMs) {
+        ArrayList<float[]> l = HIST.get(e.getEntityId());
+        if (l == null || l.isEmpty()) return -1;
+        float nowS = (float) ((nowMs / 1000L) % 1000000L);
+        float[] best = null;
+        for (float[] smp : l) {
+            float age = nowS - smp[0];
+            if (age < 0) age += 1000000f;
+            if (age >= 55f && age <= 65f) best = smp;
+        }
+        return best == null ? -1 : best[1];
+    }
+
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity p = mc.player;
         if (p == null || mc.world == null) { tracked = null; return; }
         long now = System.currentTimeMillis();
         if (mc.options.keyAttack.isPressed()) lastAttackMs = now;
+        sample(mc, now);
 
         // кого сейчас бьём / на кого смотрим
         Entity cand = null;

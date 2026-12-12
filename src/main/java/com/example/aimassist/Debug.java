@@ -13,6 +13,9 @@ public class Debug {
     public static String trig = "";
     public static String ore = "";
     public static String chat = "";
+    public static String bridge = "";
+    public static String aura = "";
+    public static String elytra = "";
 
     public static void hud(MatrixStack ms, float td) {
         Config c = Config.I;
@@ -20,9 +23,12 @@ public class Debug {
         if (!c.debug || mc.player == null || mc.options.hudHidden) return;
 
         List<String> lines = new ArrayList<>();
-        if (c.enabled || c.auraEnabled) lines.add((c.auraEnabled ? "AURA: " : "AIM: ") + aim);
-        if (c.triggerEnabled || c.auraEnabled) lines.add("TRIG: " + trig);
+        if (c.enabled || (c.auraEnabled && c.auraMode == 1)) lines.add(((c.auraEnabled && c.auraMode == 1) ? "AURA: " : "AIM: ") + aim);
+        if (c.triggerEnabled || (c.auraEnabled && c.auraMode == 1)) lines.add("TRIG: " + trig);
         if (c.oreEnabled) lines.add("ORE: " + ore);
+        if (c.bridgeEnabled) lines.add("BRIDGE: " + bridge);
+        if (c.auraEnabled && c.auraMode == 0) lines.add("AURA: " + aura);
+        if (c.elytraTarget) lines.add("ELYTRA: " + elytra);
         if (c.chatCoords) lines.add("CHAT: " + chat);
         if (lines.isEmpty()) return;
 

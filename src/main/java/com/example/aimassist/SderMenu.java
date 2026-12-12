@@ -32,6 +32,9 @@ public class SderMenu extends Screen {
     private boolean dragScroll = false;
     private final double[] tabAnim = new double[5];
     private double panelAlpha = 1.0;
+    private double fade = 1.0;
+    private long tabSwitchAt = 0;
+    private double indY = -1;
 
     private int px, py, pw, ph, cx, cy, cw, ch;
     private final int tabW = 74;
@@ -55,7 +58,7 @@ public class SderMenu extends Screen {
 
     // ------------------------------------------------------------------ рисование помощники
     private int col(int alpha, int rgb) {
-        return Ui.argb(Math.max(8, (int) (alpha * panelAlpha)), rgb);
+        return Ui.argb(Math.max(8, (int) (alpha * panelAlpha * fade)), rgb);
     }
 
     private void txt(MatrixStack ms, String s, int x, int y, int rgb) {
@@ -256,9 +259,10 @@ public class SderMenu extends Screen {
                 cy("Mode", TriggerBot.MODES, () -> Config.I.triggerMode, v -> Config.I.triggerMode = v),
                 sl("CPS (1.8 mode)", 1, 20, 0, () -> Config.I.cps, v -> Config.I.cps = v),
                 tg("Direct attack", () -> Config.I.directAttack, v -> Config.I.directAttack = v)));
-        combat.add(mod("Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v,
-                sl("Range (blocks)", 2, 6, 1, () -> Config.I.auraRange, v -> Config.I.auraRange = v),
-                sl("FOV", 30, 360, 0, () -> Config.I.auraFov, v -> Config.I.auraFov = v)));
+        combat.add(mod("Aura (K)", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v,
+                cy("Mode", new String[]{"Silent (body)", "Camera"}, () -> Config.I.auraMode, v -> Config.I.auraMode = v),
+                sl("Range (blocks)", 1, 6, 1, () -> Config.I.auraRange, v -> Config.I.auraRange = v),
+                sl("FOV (Camera mode)", 30, 360, 0, () -> Config.I.auraFov, v -> Config.I.auraFov = v)));
         combat.add(mod("Target HUD", () -> Config.I.targetHud, v -> Config.I.targetHud = v));
         combat.add(mod("Hit Sound", () -> Config.I.hitSound, v -> Config.I.hitSound = v,
                 cy("Sound", Feedback.SOUNDS, () -> Config.I.hitSoundType, v -> Config.I.hitSoundType = v),
@@ -278,8 +282,12 @@ public class SderMenu extends Screen {
                 tg("Rainbow", () -> Config.I.espRainbow, v -> Config.I.espRainbow = v)));
         visual.add(mod("China Hat", () -> Config.I.chinaHat, v -> Config.I.chinaHat = v));
         visual.add(mod("Chat Coords", () -> Config.I.chatCoords, v -> Config.I.chatCoords = v));
-        visual.add(mod("FPS Counter", () -> Config.I.fpsCounter, v -> Config.I.fpsCounter = v));
+        visual.add(mod("Zoom (Z)", () -> Config.I.zoomEnabled, v -> Config.I.zoomEnabled = v,
+                sl("Factor", 1.5, 10, 1, () -> Config.I.zoomFactor, v -> Config.I.zoomFactor = v)));
         visual.add(mod("Watermark", () -> Config.I.watermark, v -> Config.I.watermark = v));
+        visual.add(mod("FPS Counter", () -> Config.I.fpsCounter, v -> Config.I.fpsCounter = v));
+        visual.add(mod("Ping Counter", () -> Config.I.pingCounter, v -> Config.I.pingCounter = v));
+        visual.add(mod("Keybind List", () -> Config.I.keybindHud, v -> Config.I.keybindHud = v));
         t.add(visual);
 
         // ---------------- World ----------------
@@ -316,10 +324,22 @@ public class SderMenu extends Screen {
                 sl("Speed", 0.5, 5, 1, () -> Config.I.flySpeed, v -> Config.I.flySpeed = v)));
         misc.add(mod("High Jump", () -> Config.I.jumpEnabled, v -> Config.I.jumpEnabled = v,
                 sl("Multiplier", 1, 3, 1, () -> Config.I.jumpMult, v -> Config.I.jumpMult = v)));
+        misc.add(mod("Auto Bridge", () -> Config.I.bridgeEnabled, v -> Config.I.bridgeEnabled = v,
+                cy("Mode", AutoBridge.MODES, () -> Config.I.bridgeMode, v -> Config.I.bridgeMode = v),
+                sl("Look time (ms)", 0, 2000, 0, () -> Config.I.bridgeLook, v -> Config.I.bridgeLook = v),
+                tg("Direct fallback", () -> Config.I.bridgeDirect, v -> Config.I.bridgeDirect = v)));
+        misc.add(mod("Safe Walk", () -> Config.I.safeWalk, v -> Config.I.safeWalk = v));
+        misc.add(mod("Auto Armor", () -> Config.I.autoArmor, v -> Config.I.autoArmor = v));
+        misc.add(mod("Elytra Target", () -> Config.I.elytraTarget, v -> Config.I.elytraTarget = v,
+                sl("Range", 10, 100, 0, () -> Config.I.elytraRange, v -> Config.I.elytraRange = v),
+                tg("Auto firework", () -> Config.I.elytraAutoFirework, v -> Config.I.elytraAutoFirework = v),
+                sl("Min speed", 0.3, 2.0, 1, () -> Config.I.elytraMinSpeed, v -> Config.I.elytraMinSpeed = v),
+                tg("Auto sword", () -> Config.I.elytraAutoSword, v -> Config.I.elytraAutoSword = v),
+                tg("Attack on pass", () -> Config.I.elytraAttack, v -> Config.I.elytraAttack = v),
+                new TextRow(() -> "Firework key: Controls -> Sder alpha")));
         misc.add(mod("Coming soon", null, null,
                 new TextRow(() -> "MP3 hit sounds and in-game music"),
-                new TextRow(() -> "Baritone AI (auto walk to ores)"),
-                new TextRow(() -> "Silent Aura (head only, not screen)")));
+                new TextRow(() -> "Baritone AI (auto walk to ores)")));
         t.add(misc);
 
         // ---------------- Settings ----------------
@@ -345,45 +365,55 @@ public class SderMenu extends Screen {
     // ------------------------------------------------------------------ рендер
     @Override
     public void render(MatrixStack ms, int mx, int my, float delta) {
-        double p = Math.min(1.0, (System.currentTimeMillis() - openedAt) / 220.0);
+        long now = System.currentTimeMillis();
+        double p = Math.min(1.0, (now - openedAt) / 260.0);
         p = 1.0 - Math.pow(1.0 - p, 3.0);
         panelAlpha = Math.max(0.03, p);
-        int slide = (int) ((1.0 - p) * 14);
+        float scale = (float) (0.92 + 0.08 * p);
+        fade = 1.0;
 
         pw = Math.min(width - 12, 440);
         ph = Math.min(height - 12, 250);
         px = (width - pw) / 2;
-        py = (height - ph) / 2 + slide;
+        py = (height - ph) / 2;
 
-        fill(ms, 0, 0, width, height, Ui.argb((int) (0x70 * panelAlpha), 0));
-        Ui.rounded(ms, px, py, px + pw, py + ph, 8, col(0xF2, 0x0C0C0C));
+        ms.push();
+        ms.translate(width / 2.0, height / 2.0, 0.0);
+        ms.scale(scale, scale, 1.0f);
+        ms.translate(-width / 2.0, -height / 2.0, 0.0);
 
-        // заголовок
-        txt(ms, "Sder", px + 10, py + 9, Ui.ACCENT);
-        txt(ms, "alpha", px + 10 + textRenderer.getWidth("Sder "), py + 9, 0x9A9A9A);
+        // чёрная скруглённая панель с тонкой рамкой (экран не затемняем)
+        Ui.rounded(ms, px - 1, py - 1, px + pw + 1, py + ph + 1, 11, col(0x40, 0xFFFFFF));
+        Ui.rounded(ms, px, py, px + pw, py + ph, 10, col(0xF4, 0x050505));
 
-        // кнопка закрытия
-        int cxs = px + pw - 20, cys = py + 6;
-        boolean overX = mx >= cxs && mx < cxs + 14 && my >= cys && my < cys + 14;
-        Ui.rounded(ms, cxs, cys, cxs + 14, cys + 14, 4, col(0xFF, overX ? 0x6A2A2A : 0x252525));
-        txt(ms, "x", cxs + 4, cys + 3, 0xFFFFFF);
+        txt(ms, "Sder", px + 12, py + 10, Ui.ACCENT);
+        txt(ms, "alpha", px + 12 + textRenderer.getWidth("Sder "), py + 10, 0x9A9A9A);
 
-        // вкладки справа
-        int tx = px + pw - tabW - 6, ty = py + 28;
+        // вкладки слева, активная плавно "переезжает"
+        int tx = px + 10, ty = py + 28, tabH = 24, gap = 4;
+        double targetY = ty + tabIndex * (tabH + gap);
+        if (indY < 0) indY = targetY;
+        indY += (targetY - indY) * 0.28;
         for (int i = 0; i < TAB_NAMES.length; i++) {
-            boolean sel = i == tabIndex;
-            tabAnim[i] += ((sel ? 1 : 0) - tabAnim[i]) * 0.25;
-            int by = ty + i * 26;
-            Ui.rounded(ms, tx, by, tx + tabW, by + 22, 5, col(0xF0, Ui.mix(0x1A1A1A, Ui.ACCENT, tabAnim[i] * 0.85)));
+            int by = ty + i * (tabH + gap);
+            boolean over = mx >= tx && mx < tx + tabW && my >= by && my < by + tabH;
+            Ui.rounded(ms, tx, by, tx + tabW, by + tabH, 6, col(0xE0, over ? 0x262626 : 0x141414));
+        }
+        Ui.rounded(ms, tx, (float) indY, tx + tabW, (float) indY + tabH, 6, col(0xFF, Ui.ACCENT));
+        for (int i = 0; i < TAB_NAMES.length; i++) {
+            int by = ty + i * (tabH + gap);
             String s = TAB_NAMES[i];
-            txt(ms, s, tx + (tabW - textRenderer.getWidth(s)) / 2, by + 7, sel ? 0xFFFFFF : 0xB0B0B0);
+            txt(ms, s, tx + (tabW - textRenderer.getWidth(s)) / 2, by + 8, i == tabIndex ? 0xFFFFFF : 0xB0B0B0);
         }
 
-        // содержимое
-        cx = px + 8;
+        // содержимое; при смене вкладки плавно выезжает и проявляется
+        cx = px + 10 + tabW + 12;
         cy = py + 28;
-        cw = pw - tabW - 24;
-        ch = ph - 36;
+        cw = pw - tabW - 42;
+        ch = ph - 38;
+        double sw = Math.min(1.0, (now - tabSwitchAt) / 220.0);
+        sw = 1.0 - Math.pow(1.0 - sw, 3.0);
+        int slide = (int) ((1.0 - sw) * 18);
 
         List<Module> mods = tabs.get(tabIndex);
         List<Row> flat = new ArrayList<>();
@@ -394,7 +424,7 @@ public class SderMenu extends Screen {
         int cur = 0;
         for (Row r : flat) {
             boolean indent = !(r instanceof Header);
-            r.x = cx + (indent ? 8 : 0);
+            r.x = cx + (indent ? 8 : 0) + slide;
             r.w = cw - (indent ? 8 : 0);
             r.y = cy + cur - (int) scroll;
             cur += r.h + 2;
@@ -403,6 +433,7 @@ public class SderMenu extends Screen {
         scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
         scroll += (scrollTarget - scroll) * 0.3;
 
+        fade = Math.max(0.05, sw);
         visible.clear();
         for (Row r : flat) {
             if (r.y >= cy && r.y + r.h <= cy + ch) {
@@ -410,33 +441,33 @@ public class SderMenu extends Screen {
                 visible.add(r);
             }
         }
-        // полоса прокрутки
+        fade = 1.0;
         if (maxScroll > 0) {
             int barH = Math.max(12, (int) (ch * (ch / (double) cur)));
             int barY = cy + (int) ((ch - barH) * (scroll / maxScroll));
-            Ui.rounded(ms, cx + cw + 3, barY, cx + cw + 5, barY + barH, 1, col(0xC0, Ui.ACCENT));
+            Ui.rounded(ms, cx + cw + 4, barY, cx + cw + 6, barY + barH, 1, col(0xC0, Ui.ACCENT));
         }
+        ms.pop();
     }
 
     // ------------------------------------------------------------------ ввод
     @Override
     public boolean mouseClicked(double mxD, double myD, int btn) {
         int mx = (int) mxD, my = (int) myD;
-        if (mx >= px + pw - 20 && mx < px + pw - 6 && my >= py + 6 && my < py + 20) {
-            onClose();
-            return true;
-        }
-        int tx = px + pw - tabW - 6, ty = py + 28;
+        int tx = px + 10, ty = py + 28, tabH = 24, gap = 4;
         for (int i = 0; i < TAB_NAMES.length; i++) {
-            int by = ty + i * 26;
-            if (mx >= tx && mx < tx + tabW && my >= by && my < by + 22) {
-                tabIndex = i;
-                scroll = 0;
-                scrollTarget = 0;
+            int by = ty + i * (tabH + gap);
+            if (mx >= tx && mx < tx + tabW && my >= by && my < by + tabH) {
+                if (tabIndex != i) {
+                    tabIndex = i;
+                    scroll = 0;
+                    scrollTarget = 0;
+                    tabSwitchAt = System.currentTimeMillis();
+                }
                 return true;
             }
         }
-        if (mx >= cx && mx < cx + cw && my >= cy && my < cy + ch) {
+        if (mx >= cx && mx < cx + cw + 8 && my >= cy && my < cy + ch) {
             for (Row r : visible) {
                 if (r.hit(mx, my) && r.press(mx, my, btn)) return true;
             }
