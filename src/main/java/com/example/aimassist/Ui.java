@@ -9,7 +9,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
-/** Помощники для рисования: гладкие скруглённые прямоугольники, цвета. */
 public class Ui {
     public static final int ACCENT = 0x8E5CFF;
 
@@ -25,7 +24,6 @@ public class Ui {
         return (r << 16) | (g << 8) | b;
     }
 
-    /** Радуга: hue 0..1 -> rgb. */
     public static int hue(float h) {
         return MathHelper.hsvToRgb(h - (float) Math.floor(h), 0.85f, 1.0f) & 0xFFFFFF;
     }
@@ -34,7 +32,6 @@ public class Ui {
         return (float) ((System.currentTimeMillis() % (long) (periodSec * 1000)) / (periodSec * 1000.0));
     }
 
-    /** Скруглённый прямоугольник, нарисованный веером треугольников — края гладкие, а не "кубиками". */
     public static void rounded(MatrixStack ms, float x1, float y1, float x2, float y2, float r, int argb) {
         int a = (argb >>> 24) & 255;
         if (a == 0 || x2 <= x1 || y2 <= y1) return;
@@ -47,22 +44,32 @@ public class Ui {
         RenderSystem.disableTexture();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        b.begin(GL11.GL_TRIANGLE_FAN, VertexFormats.POSITION_COLOR);
-        b.vertex(m, (x1 + x2) / 2f, (y1 + y2) / 2f, 0f).color(fr, fg, fb, fa).next();
+        b.begin(GL11.GL_QUADS, VertexFormats.POSITION_COLOR);
 
+        float mx = (x1 + x2) / 2f, my = (y1 + y2) / 2f;
         int seg = r < 2f ? 1 : 10;
-        float[] cx = {x2 - r, x2 - r, x1 + r, x1 + r};
+        float[] cx = {x1 + r, x1 + r, x2 - r, x2 - r};
         float[] cy = {y1 + r, y2 - r, y2 - r, y1 + r};
-        double[] start = {-90, 0, 90, 180};
+        double[] start = {270, 180, 90, 0};
+        int n = 4 * (seg + 1);
+        float[] px = new float[n + 1], py = new float[n + 1];
+        int k = 0;
         for (int c = 0; c < 4; c++) {
             for (int i = 0; i <= seg; i++) {
-                double ang = Math.toRadians(start[c] + 90.0 * i / seg);
-                b.vertex(m, (float) (cx[c] + r * Math.cos(ang)), (float) (cy[c] + r * Math.sin(ang)), 0f)
-                        .color(fr, fg, fb, fa).next();
+                double ang = Math.toRadians(start[c] - 90.0 * i / seg);
+                px[k] = (float) (cx[c] + r * Math.cos(ang));
+                py[k] = (float) (cy[c] + r * Math.sin(ang));
+                k++;
             }
         }
-        double a0 = Math.toRadians(-90);
-        b.vertex(m, (float) (cx[0] + r * Math.cos(a0)), (float) (cy[0] + r * Math.sin(a0)), 0f).color(fr, fg, fb, fa).next();
+        px[n] = px[0];
+        py[n] = py[0];
+        for (int i = 0; i < n; i++) {
+            b.vertex(m, mx, my, 0f).color(fr, fg, fb, fa).next();
+            b.vertex(m, px[i], py[i], 0f).color(fr, fg, fb, fa).next();
+            b.vertex(m, px[i + 1], py[i + 1], 0f).color(fr, fg, fb, fa).next();
+            b.vertex(m, px[i + 1], py[i + 1], 0f).color(fr, fg, fb, fa).next();
+        }
         t.draw();
         RenderSystem.enableTexture();
     }
