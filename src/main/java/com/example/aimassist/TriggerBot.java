@@ -21,13 +21,13 @@ public class TriggerBot {
 
     public static final String[] MODES = {"1.8 Spam", "1.9 Cooldown", "1.9 Crits"};
 
-    /** Пора ли бить по выбранному режиму (используют Trigger Bot, Aura и Elytra Target). */
-    public static boolean ready(ClientPlayerEntity p, long now) {
+    /** Пора ли бить по режиму mode (0 = 1.8 spam, 1 = 1.9, 2 = 1.9 crits). cpsAdd — добавка к CPS (Combo). */
+    public static boolean ready(ClientPlayerEntity p, long now, int mode, double cpsAdd) {
         Config c = Config.I;
-        switch (c.triggerMode) {
+        switch (mode) {
             case 0: // 1.8 spam — по CPS с небольшим разбросом
                 if (now >= nextAttackMs) {
-                    double base = 1000.0 / Math.max(1.0, c.cps);
+                    double base = 1000.0 / Math.max(1.0, c.cps + cpsAdd);
                     nextAttackMs = now + (long) (base * (0.85 + Math.random() * 0.3));
                     return true;
                 }
@@ -39,11 +39,24 @@ public class TriggerBot {
         }
     }
 
+    public static boolean ready(ClientPlayerEntity p, long now) {
+        return ready(p, now, Config.I.triggerMode, 0);
+    }
+
+    /** Режим Attack Aura -> режим удара (0/1/2). */
+    public static int auraHitMode(int auraAttack) {
+        switch (auraAttack) {
+            case 0: case 4: return 0;
+            case 2: case 3: return 2;
+            default: return 1;
+        }
+    }
+
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity p = mc.player;
         if (p == null || mc.world == null) return;
-        boolean auraCamera = c.auraEnabled && c.auraMode == 1;
+        boolean auraCamera = c.auraCamera();
         if (!(c.triggerEnabled || auraCamera)) { Debug.trig = "off"; return; }
         if (c.oreEnabled || c.bridgeEnabled) { Debug.trig = "paused"; return; }
         if (mc.currentScreen != null) { Debug.trig = "menu open"; return; }
@@ -58,7 +71,13 @@ public class TriggerBot {
         if (pl ? !c.players : !c.mobs) { Debug.trig = (pl ? "players" : "mobs") + " filter is OFF"; return; }
 
         long now = System.currentTimeMillis();
-        if (!ready(p, now)) { Debug.trig = "on " + t.getName().getString() + ", waiting (" + MODES[c.triggerMode] + ")"; return; }
+        // режим удара: у Trigger Bot свой, а если бьёт только Attack Aura (Camera/Legit) — режим Aura
+        int hitMode = c.triggerEnabled ? c.triggerMode : auraHitMode(c.auraAttack);
+        double cpsAdd = (!c.triggerEnabled && c.auraAttack == 4) ? 4.0 : 0.0;
+        boolean wantJump = (c.triggerEnabled && c.triggerJump && c.triggerMode == 2)
+                || (!c.triggerEnabled && c.auraAttack == 3);
+        if (wantJump && p.isOnGround() && p.getAttackCooldownProgress(0.5f) >= 0.85f) Jump.request(2);
+        if (!ready(p, now, hitMode, cpsAdd)) { Debug.trig = "on " + t.getName().getString() + ", waiting (" + MODES[hitMode] + ")"; return; }
 
         if (c.directAttack) {
             mc.interactionManager.attackEntity(p, t);
@@ -72,7 +91,7 @@ public class TriggerBot {
         Debug.trig = "HIT " + t.getName().getString() + " (fired " + fired + ")";
     }
 
-    private static boolean canCrit(ClientPlayerEntity p) {
+    public static boolean canCrit(ClientPlayerEntity p) {
         return p.fallDistance > 0.0f && !p.isOnGround() && !p.isClimbing()
                 && !p.isTouchingWater() && !p.hasVehicle() && !p.isSprinting();
     }

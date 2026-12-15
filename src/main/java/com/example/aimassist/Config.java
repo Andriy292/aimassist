@@ -26,13 +26,23 @@ public class Config {
     public int triggerMode = 0;              // 0 = 1.8 spam, 1 = 1.9 cooldown, 2 = 1.9 crits
     public double cps = 10;
     public boolean directAttack = false;
+    public boolean triggerJump = false;      // Trigger Bot: сам прыгает для крита в режиме 1.9 Crits
 
     public boolean auraEnabled = false;
-    public int auraMode = 0;                 // 0 = Silent (поворот игроком, камера не двигается), 1 = Camera
+    public int auraMode = 0;                 // поворот: 0 = Silent (телом, камера не двигается), 1 = Camera
+    public int auraAttack = 1;               // 0 = 1.8 Spam, 1 = 1.9, 2 = 1.9 Crits, 3 = Jump Crits, 4 = Combo, 5 = Legit (без пакета)
     public double auraRange = 3.0;           // в блоках
     public double auraFov = 360;
 
     public boolean targetHud = true;
+    public boolean hitboxEnabled = false;    // Hitboxes: увеличенный хитбокс игроков (видно на F3+B)
+    public double hitboxWidth = 0.3;
+    public double hitboxHeight = 0.0;
+    public boolean clickerEnabled = false;   // Auto Clicker
+    public double clickerCps = 10;
+    public boolean clickerOnlyEntity = true;
+    public boolean totemEnabled = false;     // Auto Totem
+    public double totemHealth = 20;          // брать тотем в левую руку, когда HP <= этого (20 = всегда)
     public boolean hitSound = false;
     public int hitSoundType = 0;
     public double hitVolume = 1.0;
@@ -92,6 +102,9 @@ public class Config {
     // ---------- Settings ----------
     public boolean debug = false;
 
+    /** Aura крутит камеру (режим Camera или Legit), а не тело. */
+    public boolean auraCamera() { return auraEnabled && (auraMode == 1 || auraAttack == 5); }
+
     public static Config I = new Config();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -128,6 +141,11 @@ public class Config {
         c.elytraMinSpeed = cl(c.elytraMinSpeed, 0.3, 2.0, 1.0);
         if (c.bridgeMode < 0 || c.bridgeMode > 2) c.bridgeMode = 1;
         if (c.auraMode < 0 || c.auraMode > 1) c.auraMode = 0;
+        if (c.auraAttack < 0 || c.auraAttack > 5) c.auraAttack = 1;
+        c.hitboxWidth = cl(c.hitboxWidth, 0, 1.0, 0.3);
+        c.hitboxHeight = cl(c.hitboxHeight, 0, 0.5, 0.0);
+        c.clickerCps = cl(c.clickerCps, 1, 20, 10);
+        c.totemHealth = cl(c.totemHealth, 1, 20, 20);
         if (c.triggerMode < 0 || c.triggerMode > 2) c.triggerMode = 0;
         if (c.espMode < 0 || c.espMode > 1) c.espMode = 0;
         if (c.aimPart < 0 || c.aimPart > 1) c.aimPart = 0;

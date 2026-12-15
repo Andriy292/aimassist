@@ -9,6 +9,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
+/** Помощники для рисования: гладкие скруглённые прямоугольники, цвета. */
 public class Ui {
     public static final int ACCENT = 0x8E5CFF;
 
@@ -24,6 +25,7 @@ public class Ui {
         return (r << 16) | (g << 8) | b;
     }
 
+    /** Радуга: hue 0..1 -> rgb. */
     public static int hue(float h) {
         return MathHelper.hsvToRgb(h - (float) Math.floor(h), 0.85f, 1.0f) & 0xFFFFFF;
     }
@@ -32,6 +34,10 @@ public class Ui {
         return (float) ((System.currentTimeMillis() % (long) (periodSec * 1000)) / (periodSec * 1000.0));
     }
 
+    /**
+     * Скруглённый прямоугольник из четырёхугольников (самый совместимый режим, как у обычного fill) с обходом
+     * против часовой стрелки — иначе на некоторых телефонах фигура считается "обратной стороной" и не рисуется.
+     */
     public static void rounded(MatrixStack ms, float x1, float y1, float x2, float y2, float r, int argb) {
         int a = (argb >>> 24) & 255;
         if (a == 0 || x2 <= x1 || y2 <= y1) return;
@@ -48,6 +54,7 @@ public class Ui {
 
         float mx = (x1 + x2) / 2f, my = (y1 + y2) / 2f;
         int seg = r < 2f ? 1 : 10;
+        // обход по контуру против часовой стрелки: верх-лево -> низ-лево -> низ-право -> верх-право
         float[] cx = {x1 + r, x1 + r, x2 - r, x2 - r};
         float[] cy = {y1 + r, y2 - r, y2 - r, y1 + r};
         double[] start = {270, 180, 90, 0};
@@ -65,6 +72,7 @@ public class Ui {
         px[n] = px[0];
         py[n] = py[0];
         for (int i = 0; i < n; i++) {
+            // треугольник (центр, P[i], P[i+1]) как вырожденный четырёхугольник
             b.vertex(m, mx, my, 0f).color(fr, fg, fb, fa).next();
             b.vertex(m, px[i], py[i], 0f).color(fr, fg, fb, fa).next();
             b.vertex(m, px[i + 1], py[i + 1], 0f).color(fr, fg, fb, fa).next();

@@ -17,8 +17,7 @@ public class AimAssist {
 
     static boolean valid(PlayerEntity me, Entity e) {
         Config c = Config.I;
-        boolean auraCam = c.auraEnabled && c.auraMode == 1;
-        return valid(me, e, auraCam ? c.auraRange : c.range);
+        return valid(me, e, c.auraCamera() ? c.auraRange : c.range);
     }
 
     static boolean valid(PlayerEntity me, Entity e, double range) {
@@ -39,7 +38,9 @@ public class AimAssist {
     }
 
     private static double aimY(Entity e) {
-        return Config.I.aimPart == 0 ? (e.getEyeY() - e.getY()) : e.getHeight() * 0.65;
+        // Attack Aura в режиме Camera/Legit целится в голову; обычный Aim Assist — по настройке
+        boolean head = Config.I.auraCamera() || Config.I.aimPart == 0;
+        return head ? (e.getEyeY() - e.getY()) : e.getHeight() * 0.65;
     }
 
     private static float[] anglesToEntity(Vec3d eye, Entity e) {
@@ -143,7 +144,7 @@ public class AimAssist {
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity me = mc.player;
-        boolean aura = c.auraEnabled && c.auraMode == 1;   // Aura в режиме Silent камеру не трогает
+        boolean aura = c.auraCamera();   // Silent-режим камеру не трогает
         active = false;
 
         if (me == null || mc.world == null) { reset(); return; }

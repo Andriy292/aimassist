@@ -46,10 +46,13 @@ public class AimAssistMod implements ClientModInitializer {
             ElytraTarget.tick(mc);
             TriggerBot.tick(mc);
             AutoOre.tick(mc);
+            AutoClicker.tick(mc);
             Sneak.apply(mc);
+            Jump.apply(mc);
             Silent.tickEnd();
             PlayerMods.tick(mc);
             AutoArmor.tick(mc);
+            AutoTotem.tick(mc);
             XRay.tick(mc);
             Trail.tick(mc);
             FpsBoost.tick(mc);
@@ -74,7 +77,7 @@ public class AimAssistMod implements ClientModInitializer {
                     new LiteralText("Sder alpha"), b -> client.openScreen(new SderMenu(screen))));
             pauseToggle(screen, 30, "Aim Assist", () -> Config.I.enabled, v -> Config.I.enabled = v);
             pauseToggle(screen, 54, "Trigger", () -> Config.I.triggerEnabled, v -> Config.I.triggerEnabled = v);
-            pauseToggle(screen, 78, "Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
+            pauseToggle(screen, 78, "Attack Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
             pauseToggle(screen, 102, "Auto Bridge", () -> Config.I.bridgeEnabled, v -> Config.I.bridgeEnabled = v);
             pauseToggle(screen, 126, "Auto Ore", () -> Config.I.oreEnabled, v -> Config.I.oreEnabled = v);
         });
@@ -107,7 +110,7 @@ public class AimAssistMod implements ClientModInitializer {
     private void handleKeys(MinecraftClient mc) {
         while (toggleKey.wasPressed()) flip(mc, "Aim Assist", () -> Config.I.enabled, v -> Config.I.enabled = v);
         while (triggerKey.wasPressed()) flip(mc, "Trigger Bot", () -> Config.I.triggerEnabled, v -> Config.I.triggerEnabled = v);
-        while (auraKey.wasPressed()) flip(mc, "Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
+        while (auraKey.wasPressed()) flip(mc, "Attack Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
         while (fireworkKey.wasPressed()) ElytraTarget.fireworkRequested = true;
         while (menuKey.wasPressed()) mc.openScreen(new SderMenu(null));
     }

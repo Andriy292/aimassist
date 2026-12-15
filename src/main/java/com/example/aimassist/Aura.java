@@ -7,20 +7,23 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.Vec3d;
 
 /**
- * Aura (Silent / body aim): поворачивает ИГРОКА (то, что видит сервер), камера на экране не двигается.
- * Бьёт автоматически по режиму Trigger Bot (1.8 spam / 1.9 / crits). Атака вызывается напрямую,
- * потому что кнопка атаки бьёт только то, на что смотрит камера.
+ * Attack Aura (Silent / body aim): поворачивает ИГРОКА для сервера на ТУЛОВИЩЕ цели, а камера и твоё движение не меняются
+ * (куда бы ты ни смотрел). Режимы удара: 1.8 Spam, 1.9, 1.9 Crits, Jump Crits (сам прыгает), Combo, Legit.
+ * Legit и поворот Camera обрабатываются в AimAssist + TriggerBot (камерой, кнопкой атаки, без пакетов, прицел на голову).
  */
 public class Aura {
+    public static final String[] ATTACK = {"1.8 Spam", "1.9", "1.9 Crits", "Jump Crits", "Combo", "Legit (no packet)"};
+
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity p = mc.player;
         if (p == null || mc.world == null) return;
-        if (!c.auraEnabled || c.auraMode != 0) { Debug.aura = "off"; return; }
+        if (!c.auraEnabled) { Debug.aura = "off"; return; }
+        if (c.auraCamera()) { Debug.aura = "camera/legit mode (see AIM/TRIG)"; return; }
         if (c.oreEnabled || c.bridgeEnabled) { Debug.aura = "paused"; return; }
         if (mc.currentScreen != null) { Debug.aura = "menu open"; return; }
 
-        // ближайшая подходящая цель в радиусе Aura
+        // ближайшая подходящая цель в радиусе Attack Aura
         Entity best = null;
         double bd = Double.MAX_VALUE;
         for (Entity e : mc.world.getEntities()) {
@@ -30,23 +33,30 @@ public class Aura {
         }
         if (best == null) { Debug.aura = "no target in " + c.auraRange + " blocks"; return; }
 
+        // Body aim: целимся в туловище (центр тела), а не в голову
         Vec3d eye = p.getCameraPosVec(1.0f);
-        double y = best.getY() + (c.aimPart == 0 ? (best.getEyeY() - best.getY()) : best.getHeight() * 0.65);
+        double y = best.getY() + best.getHeight() * 0.55;
         float[] a = AimAssist.angles(eye, best.getX(), y, best.getZ());
 
-        // поворот "телом" — камера не трогается
-        Silent.aim(p, a[0], a[1], 75.0f);
+        // поворот "телом" на пакет: камера и направление ходьбы остаются твоими
+        Silent.aim(p, a[0], a[1], 75.0f, false);
+
+        long now = System.currentTimeMillis();
+
+        // Jump Crits: сам прыгает, когда оружие почти заряжено
+        if (c.auraAttack == 3 && p.isOnGround() && p.getAttackCooldownProgress(0.5f) >= 0.85f) Jump.request(2);
 
         // удар, если отправленный на сервер поворот уже смотрит на цель
         double err = Silent.applied ? Silent.errorFromApplied(a[0], a[1]) : 999;
-        long now = System.currentTimeMillis();
-        if (err < 14.0 && TriggerBot.ready(p, now)) {
+        int hitMode = TriggerBot.auraHitMode(c.auraAttack);
+        double cpsAdd = c.auraAttack == 4 ? 4.0 : 0.0;
+        if (err < 14.0 && TriggerBot.ready(p, now, hitMode, cpsAdd)) {
             mc.interactionManager.attackEntity(p, best);
             p.swingHand(Hand.MAIN_HAND);
             Feedback.lastAttackMs = now;
-            Debug.aura = "HIT " + best.getName().getString();
+            Debug.aura = "HIT " + best.getName().getString() + " [" + ATTACK[c.auraAttack] + "]";
         } else {
-            Debug.aura = best.getName().getString() + " off by " + (int) Math.min(err, 999) + " deg";
+            Debug.aura = best.getName().getString() + " off by " + (int) Math.min(err, 999) + " deg [" + ATTACK[c.auraAttack] + "]";
         }
     }
 }

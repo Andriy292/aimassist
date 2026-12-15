@@ -258,17 +258,36 @@ public class SderMenu extends Screen {
         combat.add(mod("Trigger Bot", () -> Config.I.triggerEnabled, v -> Config.I.triggerEnabled = v,
                 cy("Mode", TriggerBot.MODES, () -> Config.I.triggerMode, v -> Config.I.triggerMode = v),
                 sl("CPS (1.8 mode)", 1, 20, 0, () -> Config.I.cps, v -> Config.I.cps = v),
+                tg("Jump (1.9 Crits)", () -> Config.I.triggerJump, v -> Config.I.triggerJump = v),
                 tg("Direct attack", () -> Config.I.directAttack, v -> Config.I.directAttack = v)));
-        combat.add(mod("Aura (K)", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v,
-                cy("Mode", new String[]{"Silent (body)", "Camera"}, () -> Config.I.auraMode, v -> Config.I.auraMode = v),
+        combat.add(mod("Attack Aura (K)", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v,
+                cy("Attack", Aura.ATTACK, () -> Config.I.auraAttack, v -> Config.I.auraAttack = v),
+                cy("Rotation", new String[]{"Silent (body)", "Camera"}, () -> Config.I.auraMode, v -> Config.I.auraMode = v),
                 sl("Range (blocks)", 1, 6, 1, () -> Config.I.auraRange, v -> Config.I.auraRange = v),
-                sl("FOV (Camera mode)", 30, 360, 0, () -> Config.I.auraFov, v -> Config.I.auraFov = v)));
+                sl("FOV (Camera)", 30, 360, 0, () -> Config.I.auraFov, v -> Config.I.auraFov = v),
+                sl("CPS (1.8 / Combo)", 1, 20, 0, () -> Config.I.cps, v -> Config.I.cps = v),
+                new TextRow(() -> "Silent = torso, Camera/Legit = head")));
         combat.add(mod("Target HUD", () -> Config.I.targetHud, v -> Config.I.targetHud = v));
         combat.add(mod("Hit Sound", () -> Config.I.hitSound, v -> Config.I.hitSound = v,
                 cy("Sound", Feedback.SOUNDS, () -> Config.I.hitSoundType, v -> Config.I.hitSoundType = v),
                 sl("Volume", 0, 2, 1, () -> Config.I.hitVolume, v -> Config.I.hitVolume = v)));
         combat.add(mod("Kill Effect", () -> Config.I.killEffect, v -> Config.I.killEffect = v,
                 cy("Effect", Feedback.KILLS, () -> Config.I.killEffectType, v -> Config.I.killEffectType = v)));
+        combat.add(mod("Elytra Target", () -> Config.I.elytraTarget, v -> Config.I.elytraTarget = v,
+                sl("Range", 10, 100, 0, () -> Config.I.elytraRange, v -> Config.I.elytraRange = v),
+                tg("Auto firework", () -> Config.I.elytraAutoFirework, v -> Config.I.elytraAutoFirework = v),
+                sl("Min speed", 0.3, 2.0, 1, () -> Config.I.elytraMinSpeed, v -> Config.I.elytraMinSpeed = v),
+                tg("Auto sword", () -> Config.I.elytraAutoSword, v -> Config.I.elytraAutoSword = v),
+                tg("Attack on pass", () -> Config.I.elytraAttack, v -> Config.I.elytraAttack = v),
+                new TextRow(() -> "Firework key: Controls -> Sder alpha")));
+        combat.add(mod("Hitboxes (F3+B)", () -> Config.I.hitboxEnabled, v -> Config.I.hitboxEnabled = v,
+                sl("Width", 0, 1.0, 2, () -> Config.I.hitboxWidth, v -> Config.I.hitboxWidth = v),
+                sl("Height", 0, 0.5, 2, () -> Config.I.hitboxHeight, v -> Config.I.hitboxHeight = v)));
+        combat.add(mod("Auto Clicker", () -> Config.I.clickerEnabled, v -> Config.I.clickerEnabled = v,
+                sl("CPS", 1, 20, 0, () -> Config.I.clickerCps, v -> Config.I.clickerCps = v),
+                tg("Only on entity", () -> Config.I.clickerOnlyEntity, v -> Config.I.clickerOnlyEntity = v)));
+        combat.add(mod("Auto Totem", () -> Config.I.totemEnabled, v -> Config.I.totemEnabled = v,
+                sl("Take when HP <=", 1, 20, 0, () -> Config.I.totemHealth, v -> Config.I.totemHealth = v)));
         t.add(combat);
 
         // ---------------- Visual ----------------
@@ -330,13 +349,6 @@ public class SderMenu extends Screen {
                 tg("Direct fallback", () -> Config.I.bridgeDirect, v -> Config.I.bridgeDirect = v)));
         misc.add(mod("Safe Walk", () -> Config.I.safeWalk, v -> Config.I.safeWalk = v));
         misc.add(mod("Auto Armor", () -> Config.I.autoArmor, v -> Config.I.autoArmor = v));
-        misc.add(mod("Elytra Target", () -> Config.I.elytraTarget, v -> Config.I.elytraTarget = v,
-                sl("Range", 10, 100, 0, () -> Config.I.elytraRange, v -> Config.I.elytraRange = v),
-                tg("Auto firework", () -> Config.I.elytraAutoFirework, v -> Config.I.elytraAutoFirework = v),
-                sl("Min speed", 0.3, 2.0, 1, () -> Config.I.elytraMinSpeed, v -> Config.I.elytraMinSpeed = v),
-                tg("Auto sword", () -> Config.I.elytraAutoSword, v -> Config.I.elytraAutoSword = v),
-                tg("Attack on pass", () -> Config.I.elytraAttack, v -> Config.I.elytraAttack = v),
-                new TextRow(() -> "Firework key: Controls -> Sder alpha")));
         misc.add(mod("Coming soon", null, null,
                 new TextRow(() -> "MP3 hit sounds and in-game music"),
                 new TextRow(() -> "Baritone AI (auto walk to ores)")));

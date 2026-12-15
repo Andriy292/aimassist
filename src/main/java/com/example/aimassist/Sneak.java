@@ -24,7 +24,7 @@ public class Sneak {
         }
     }
 
-    private static boolean physical(MinecraftClient mc, KeyBinding k) {
+    public static boolean physical(MinecraftClient mc, KeyBinding k) {
         try {
             return InputUtil.isKeyPressed(mc.getWindow().getHandle(), KeyBindingHelper.getBoundKeyOf(k).getCode());
         } catch (Exception e) {

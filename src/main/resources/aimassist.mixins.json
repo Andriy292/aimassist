@@ -6,6 +6,7 @@
   "client": [
     "ChatHudMixin",
     "ClientPlayerEntityMixin",
+    "EntityMixin",
     "GameRendererMixin",
     "GameRendererAccessor",
     "BackgroundRendererMixin"

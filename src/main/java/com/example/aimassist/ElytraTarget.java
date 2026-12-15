@@ -71,9 +71,9 @@ public class ElytraTarget {
             double t = Math.min(dist / Math.max(0.5, speed), 12.0);
             double vx = target.getX() - target.prevX, vy = target.getY() - target.prevY, vz = target.getZ() - target.prevZ;
             Vec3d eye = p.getCameraPosVec(1.0f);
-            double tx = target.getX() + vx * t, ty = target.getY() + target.getHeight() * 0.5 + vy * t, tz = target.getZ() + vz * t;
+            double tx = target.getX() + vx * t, ty = target.getY() + target.getHeight() * 0.55 + vy * t, tz = target.getZ() + vz * t;
             float[] a = AimAssist.angles(eye, tx, ty, tz);
-            Silent.aim(p, a[0], a[1], 25.0f);
+            Silent.aim(p, a[0], a[1], 25.0f, true);
             Debug.elytra = target.getName().getString() + " " + (int) dist + " m, speed " + String.format("%.1f", speed);
 
             // удар на пролёте

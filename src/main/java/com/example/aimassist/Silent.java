@@ -10,21 +10,23 @@ import net.minecraft.util.math.MathHelper;
 public class Silent {
     public static volatile boolean active = false;
     public static volatile float yaw, pitch;
+    public static volatile boolean physics = false;      // true = подмена на весь тик (меняет и движение, как у Elytra), false = только пакет на сервер
     public static volatile boolean applied = false;      // подмена сработала в этом тике
     public static volatile float appliedYaw, appliedPitch;
 
-    private static boolean requested = false, held = false;
+    private static boolean requested = false, held = false, physicsRequested = false;
 
-    public static void tickStart() { requested = false; }
+    public static void tickStart() { requested = false; physicsRequested = false; }
 
     public static void tickEnd() {
         active = requested;
+        physics = physicsRequested;
         if (!requested) held = false;
         applied = false;
     }
 
     /** Плавно доворачиваем "тело" к углам (не больше maxStep градусов за тик). */
-    public static void aim(ClientPlayerEntity p, float ty, float tp, float maxStep) {
+    public static void aim(ClientPlayerEntity p, float ty, float tp, float maxStep, boolean physicsMode) {
         if (!held) { yaw = p.yaw; pitch = p.pitch; held = true; }
         float dy = MathHelper.wrapDegrees(ty - yaw);
         float dp = tp - pitch;
@@ -33,6 +35,7 @@ public class Silent {
         yaw += dy;
         pitch = MathHelper.clamp(pitch + dp, -90.0f, 90.0f);
         requested = true;
+        if (physicsMode) physicsRequested = true;
     }
 
     /** Насколько реально отправленный на сервер поворот отличается от нужного. */

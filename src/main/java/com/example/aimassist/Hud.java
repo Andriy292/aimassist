@@ -78,7 +78,7 @@ public class Hud {
         Object[][] items = {
                 {"Aim Assist", AimAssistMod.toggleKey, c.enabled},
                 {"Trigger Bot", AimAssistMod.triggerKey, c.triggerEnabled},
-                {"Aura", AimAssistMod.auraKey, c.auraEnabled},
+                {"Attack Aura", AimAssistMod.auraKey, c.auraEnabled},
                 {"Zoom", AimAssistMod.zoomKey, c.zoomEnabled},
                 {"Firework", AimAssistMod.fireworkKey, c.elytraTarget},
                 {"Menu", AimAssistMod.menuKey, true}

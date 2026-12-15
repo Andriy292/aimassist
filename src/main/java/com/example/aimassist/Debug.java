@@ -23,11 +23,11 @@ public class Debug {
         if (!c.debug || mc.player == null || mc.options.hudHidden) return;
 
         List<String> lines = new ArrayList<>();
-        if (c.enabled || (c.auraEnabled && c.auraMode == 1)) lines.add(((c.auraEnabled && c.auraMode == 1) ? "AURA: " : "AIM: ") + aim);
-        if (c.triggerEnabled || (c.auraEnabled && c.auraMode == 1)) lines.add("TRIG: " + trig);
+        if (c.enabled || c.auraCamera()) lines.add((c.auraCamera() ? "AURA: " : "AIM: ") + aim);
+        if (c.triggerEnabled || c.auraCamera()) lines.add("TRIG: " + trig);
         if (c.oreEnabled) lines.add("ORE: " + ore);
         if (c.bridgeEnabled) lines.add("BRIDGE: " + bridge);
-        if (c.auraEnabled && c.auraMode == 0) lines.add("AURA: " + aura);
+        if (c.auraEnabled && !c.auraCamera()) lines.add("AURA: " + aura);
         if (c.elytraTarget) lines.add("ELYTRA: " + elytra);
         if (c.chatCoords) lines.add("CHAT: " + chat);
         if (lines.isEmpty()) return;
