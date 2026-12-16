@@ -18,6 +18,7 @@ public class BackgroundRendererMixin {
 
     @Inject(method = "render", at = @At("TAIL"), require = 0)
     private static void aimassist$fogColor(CallbackInfo ci) {
+        com.example.aimassist.Diag.fog = true;
         Config c = Config.I;
         if (!c.fogEnabled) return;
         red = (float) (c.fogR / 255.0);

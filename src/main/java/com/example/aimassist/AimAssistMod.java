@@ -34,38 +34,39 @@ public class AimAssistMod implements ClientModInitializer {
         menuKey = reg("key.aimassist.menu", GLFW.GLFW_KEY_RIGHT_SHIFT);
         Zoom.key = zoomKey;
 
-        // Всё, что работает по тикам
+        // Всё, что работает по тикам. Каждый модуль запускается отдельно (Modules.run): ошибка в одном не ломает остальные.
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            handleKeys(mc);
+            Modules.run("Keys", () -> handleKeys(mc));
             Silent.tickStart();
             Sneak.begin();
-            SafeWalk.tick(mc);
-            AutoBridge.tick(mc);
-            AimAssist.tick(mc);
-            Aura.tick(mc);
-            ElytraTarget.tick(mc);
-            TriggerBot.tick(mc);
-            AutoOre.tick(mc);
-            AutoClicker.tick(mc);
+            Modules.run("SafeWalk", () -> SafeWalk.tick(mc));
+            Modules.run("AutoBridge", () -> AutoBridge.tick(mc));
+            Modules.run("AimAssist", () -> AimAssist.tick(mc));
+            Modules.run("Aura", () -> Aura.tick(mc));
+            Modules.run("ElytraTarget", () -> ElytraTarget.tick(mc));
+            Modules.run("TriggerBot", () -> TriggerBot.tick(mc));
+            Modules.run("AutoOre", () -> AutoOre.tick(mc));
+            Modules.run("AutoClicker", () -> AutoClicker.tick(mc));
             Sneak.apply(mc);
             Jump.apply(mc);
             Silent.tickEnd();
-            PlayerMods.tick(mc);
-            AutoArmor.tick(mc);
-            AutoTotem.tick(mc);
-            XRay.tick(mc);
-            Trail.tick(mc);
-            FpsBoost.tick(mc);
-            Feedback.tick(mc);
+            Modules.run("PlayerMods", () -> PlayerMods.tick(mc));
+            Modules.run("AutoArmor", () -> AutoArmor.tick(mc));
+            Modules.run("AutoTotem", () -> AutoTotem.tick(mc));
+            Modules.run("XRay", () -> XRay.tick(mc));
+            Modules.run("Trail", () -> Trail.tick(mc));
+            Modules.run("FpsBoost", () -> FpsBoost.tick(mc));
+            Modules.run("Feedback", () -> Feedback.tick(mc));
+            Modules.run("ESP-targets", () -> Esp.tick(mc));
         });
 
         // Покадровые вещи: камера кадра для оверлея, плавная наводка, zoom, HUD
-        WorldRenderEvents.LAST.register(Esp::capture);
-        HudRenderCallback.EVENT.register((ms, td) -> Zoom.frame(MinecraftClient.getInstance()));
-        HudRenderCallback.EVENT.register(Esp::hud);
-        HudRenderCallback.EVENT.register((ms, td) -> AimAssist.frame(MinecraftClient.getInstance(), td));
-        HudRenderCallback.EVENT.register(Hud::hud);
-        HudRenderCallback.EVENT.register(Debug::hud);
+        WorldRenderEvents.LAST.register(ctx -> Modules.run("ESP-capture", () -> Esp.capture(ctx)));
+        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("Zoom", () -> Zoom.frame(MinecraftClient.getInstance())));
+        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("ESP", () -> Esp.hud(ms, td)));
+        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("AimFrame", () -> AimAssist.frame(MinecraftClient.getInstance(), td)));
+        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("HUD", () -> Hud.hud(ms, td)));
+        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("Debug", () -> Debug.hud(ms, td)));
 
         // При выходе возвращаем настройки графики (если был FPS Boost)
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> FpsBoost.restore(c, false));

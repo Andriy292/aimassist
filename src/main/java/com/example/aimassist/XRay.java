@@ -6,10 +6,16 @@ import net.minecraft.util.math.BlockPos;
 import java.util.ArrayList;
 import java.util.List;
 
-/** X-Ray: раз в секунду сканирует блоки рядом и запоминает руды. Рисует их Esp (обводка сквозь стены). */
+/**
+ * X-Ray: сканирует блоки рядом и запоминает руды. Сканирование идёт по слоям, по чуть-чуть каждый тик
+ * (раньше вся работа делалась за один тик и давала подвисание раз в секунду).
+ */
 public class XRay {
     private static volatile List<int[]> hits = new ArrayList<>();
     private static int cooldown = 0;
+    private static int layer = Integer.MIN_VALUE;
+    private static int ox, oy, oz, radius;
+    private static List<int[]> building;
 
     public static List<int[]> hits() { return hits; }
 
@@ -17,29 +23,39 @@ public class XRay {
         Config c = Config.I;
         if (!c.xray || mc.player == null || mc.world == null) {
             if (!hits.isEmpty()) hits = new ArrayList<>();
+            layer = Integer.MIN_VALUE;
             cooldown = 0;
             return;
         }
-        if (--cooldown > 0) return;
-        cooldown = 20;
+        if (layer == Integer.MIN_VALUE) {
+            if (--cooldown > 0) return;
+            BlockPos o = mc.player.getBlockPos();
+            ox = o.getX(); oy = o.getY(); oz = o.getZ();
+            radius = (int) c.xrayRadius;
+            layer = -radius;
+            building = new ArrayList<>();
+        }
 
-        int r = (int) c.xrayRadius;
-        BlockPos o = mc.player.getBlockPos();
+        int per = Math.max(1, (2 * radius + 1) / 8);   // весь куб за ~8 тиков
         BlockPos.Mutable m = new BlockPos.Mutable();
-        List<int[]> out = new ArrayList<>();
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dy = -r; dy <= r; dy++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    int x = o.getX() + dx, y = o.getY() + dy, z = o.getZ() + dz;
-                    m.set(x, y, z);
+        for (int k = 0; k < per && layer <= radius; k++, layer++) {
+            int dy = layer;
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    m.set(ox + dx, oy + dy, oz + dz);
                     int idx = Ores.indexOf(mc.world.getBlockState(m).getBlock());
                     if (idx < 0 || !c.xrayOre[idx]) continue;
-                    out.add(new int[]{x, y, z, idx, dx * dx + dy * dy + dz * dz});
+                    building.add(new int[]{ox + dx, oy + dy, oz + dz, idx, dx * dx + dy * dy + dz * dz});
                 }
             }
         }
-        out.sort((a, b) -> Integer.compare(a[4], b[4]));
-        if (out.size() > 700) out = new ArrayList<>(out.subList(0, 700));
-        hits = out;
+        if (layer > radius) {
+            building.sort((a, b) -> Integer.compare(a[4], b[4]));
+            if (building.size() > 500) building = new ArrayList<>(building.subList(0, 500));
+            hits = building;
+            building = null;
+            layer = Integer.MIN_VALUE;
+            cooldown = 20;
+        }
     }
 }

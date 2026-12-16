@@ -22,6 +22,7 @@ public class ClientPlayerEntityMixin {
     // ---------- на весь тик ----------
     @Inject(method = "tick", at = @At("HEAD"), require = 0)
     private void aimassist$tickHead(CallbackInfo ci) {
+        com.example.aimassist.Diag.silentTick = true;
         if (!Silent.active || !Silent.physics) return;
         Entity self = (Entity) (Object) this;
         aimassist$yaw = self.yaw;
@@ -48,6 +49,7 @@ public class ClientPlayerEntityMixin {
     // ---------- только пакет движения ----------
     @Inject(method = "sendMovementPackets", at = @At("HEAD"), require = 0)
     private void aimassist$packetHead(CallbackInfo ci) {
+        com.example.aimassist.Diag.silentPacket = true;
         if (!Silent.active || aimassist$tickSwap) return;
         Entity self = (Entity) (Object) this;
         aimassist$yaw = self.yaw;

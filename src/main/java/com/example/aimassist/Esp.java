@@ -22,14 +22,17 @@ import net.minecraft.util.math.Vec3d;
 import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
- * Все визуалы рисуются на экране: берём камеру и FOV этого же кадра и сами проецируем точки.
- * ESP (3D/2D) + HP слева от бокса + ник, китайская шляпа, след (trail), X-Ray обводка руд.
+ * Визуалы рисуются на экране: берём камеру и FOV этого же кадра и сами проецируем точки.
+ * Оптимизировано под телефон: список целей обновляется раз в 2 тика (ближайшие, не больше 60),
+ * в самой отрисовке нет выделения памяти (нет мусора для GC), поэтому нет подвисаний.
  */
 public class Esp {
     private static final double NEAR = 0.05;
+    private static final int MAX_TARGETS = 60;
 
     private static boolean have, thirdPerson;
     private static double camX, camY, camZ, fov;
@@ -38,13 +41,48 @@ public class Esp {
     private static BufferBuilder bb;
     private static Matrix4f mat;
 
-    private static class Label {
-        double minX, minY, maxX, maxY;
-        String name;
-        float hp, max;
+    private static double sx, sy;                              // результат project()
+    private static double bx1, by1, bz1, bx2, by2, bz2;        // текущий бокс
+    private static double bMinX, bMinY, bMaxX, bMaxY;          // границы бокса на экране
+
+    private static final ArrayList<LivingEntity> targets = new ArrayList<>();
+    private static int refresh = 0;
+
+    // пул подписей (HP-полоска + ник)
+    private static final double[] lMinX = new double[MAX_TARGETS], lMinY = new double[MAX_TARGETS],
+            lMaxX = new double[MAX_TARGETS], lMaxY = new double[MAX_TARGETS];
+    private static final float[] lHp = new float[MAX_TARGETS], lMax = new float[MAX_TARGETS];
+    private static final Entity[] lEnt = new Entity[MAX_TARGETS];
+    private static int lCount = 0;
+
+    // ---------------------------------------------------------------- список целей (раз в 2 тика)
+    public static void tick(MinecraftClient mc) {
+        Config c = Config.I;
+        if (!(c.espEnabled || c.chinaHat) || mc.world == null || mc.player == null) {
+            if (!targets.isEmpty()) targets.clear();
+            return;
+        }
+        if (--refresh > 0) return;
+        refresh = 2;
+        targets.clear();
+        double maxD = c.espDistance * c.espDistance;
+        for (Entity e : mc.world.getEntities()) {
+            if (!(e instanceof LivingEntity) || !e.isAlive()) continue;
+            if (mc.player.squaredDistanceTo(e) > maxD) continue;
+            boolean pl = e instanceof PlayerEntity;
+            boolean self = e == mc.player;
+            boolean wantEsp = c.espEnabled && !self && (pl ? c.espPlayers : c.espMobs);
+            boolean wantHat = c.chinaHat && pl;
+            if (wantEsp || wantHat) targets.add((LivingEntity) e);
+        }
+        if (targets.size() > MAX_TARGETS) {
+            final MinecraftClient m = mc;
+            targets.sort(Comparator.comparingDouble(e -> m.player.squaredDistanceTo(e)));
+            while (targets.size() > MAX_TARGETS) targets.remove(targets.size() - 1);
+        }
     }
 
-    /** Конец отрисовки мира: запоминаем камеру этого кадра. */
+    // ---------------------------------------------------------------- камера кадра
     public static void capture(WorldRenderContext ctx) {
         MinecraftClient mc = MinecraftClient.getInstance();
         Camera cam = ctx.camera();
@@ -54,9 +92,9 @@ public class Esp {
 
         double yaw = Math.toRadians(cam.getYaw()), pitch = Math.toRadians(cam.getPitch());
         double sinY = Math.sin(yaw), cosY = Math.cos(yaw), sinP = Math.sin(pitch), cosP = Math.cos(pitch);
-        fx = -sinY * cosP; fy = -sinP; fz = cosY * cosP;   // вперёд
-        rx = -cosY;        ry = 0;     rz = -sinY;         // вправо
-        ux = -sinY * sinP; uy = cosP;  uz = cosY * sinP;   // вверх
+        fx = -sinY * cosP; fy = -sinP; fz = cosY * cosP;
+        rx = -cosY;        ry = 0;     rz = -sinY;
+        ux = -sinY * sinP; uy = cosP;  uz = cosY * sinP;
 
         fov = ((GameRendererAccessor) mc.gameRenderer).invokeGetFov(cam, ctx.tickDelta(), true);
         have = true;
@@ -66,18 +104,19 @@ public class Esp {
         return (x - camX) * fx + (y - camY) * fy + (z - camZ) * fz;
     }
 
-    /** Мировая точка -> экран. null, если точка за камерой. */
-    private static double[] project(double x, double y, double z) {
+    /** Мировая точка -> экран (sx, sy). false, если точка за камерой. */
+    private static boolean project(double x, double y, double z) {
         double dx = x - camX, dy = y - camY, dz = z - camZ;
         double zc = dx * fx + dy * fy + dz * fz;
-        if (zc < NEAR) return null;
+        if (zc < NEAR) return false;
         double xc = dx * rx + dy * ry + dz * rz;
         double yc = dx * ux + dy * uy + dz * uz;
-        double nx = xc / (zc * tanHalf * aspect);
-        double ny = yc / (zc * tanHalf);
-        return new double[]{(nx + 1.0) / 2.0 * sw, (1.0 - ny) / 2.0 * sh};
+        sx = (xc / (zc * tanHalf * aspect) + 1.0) / 2.0 * sw;
+        sy = (1.0 - yc / (zc * tanHalf)) / 2.0 * sh;
+        return true;
     }
 
+    // ---------------------------------------------------------------- кадр
     public static void hud(MatrixStack ms, float td) {
         Config c = Config.I;
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -95,7 +134,7 @@ public class Esp {
         mat = ms.peek().getModel();
         Tessellator tess = Tessellator.getInstance();
         bb = tess.getBuffer();
-        List<Label> labels = new ArrayList<>();
+        lCount = 0;
 
         RenderSystem.disableTexture();
         RenderSystem.enableBlend();
@@ -106,26 +145,28 @@ public class Esp {
         try {
             if (c.xray) drawXray();
             if (c.trail) drawTrail();
-            if (c.espEnabled || c.chinaHat) drawEntities(mc, c, td, labels);
+            if (c.espEnabled || c.chinaHat) drawEntities(mc, c, td);
         } catch (Exception ignored) { }
 
         tess.draw();
         RenderSystem.lineWidth(1.0f);
         RenderSystem.enableTexture();
 
-        drawLabels(ms, mc, c, labels);
+        drawLabels(ms, mc, c);
     }
 
-    // ---------------- X-Ray ----------------
+    // ---------------------------------------------------------------- X-Ray
     private static void drawXray() {
-        for (int[] h : XRay.hits()) {
-            int col = Ores.COLORS[h[3]];
-            Box b = new Box(h[0] - 0.002, h[1] - 0.002, h[2] - 0.002, h[0] + 1.002, h[1] + 1.002, h[2] + 1.002);
-            box3d(b, col);
+        List<int[]> hits = XRay.hits();
+        for (int i = 0; i < hits.size(); i++) {
+            int[] h = hits.get(i);
+            bx1 = h[0] - 0.002; by1 = h[1] - 0.002; bz1 = h[2] - 0.002;
+            bx2 = h[0] + 1.002; by2 = h[1] + 1.002; bz2 = h[2] + 1.002;
+            box3d(Ores.COLORS[h[3]]);
         }
     }
 
-    // ---------------- Trail ----------------
+    // ---------------------------------------------------------------- Trail
     private static void drawTrail() {
         List<Vec3d> pts = Trail.points();
         float t = Ui.time(3.0);
@@ -135,49 +176,50 @@ public class Esp {
         }
     }
 
-    // ---------------- Entities ----------------
-    private static void drawEntities(MinecraftClient mc, Config c, float td, List<Label> labels) {
+    // ---------------------------------------------------------------- сущности
+    private static void drawEntities(MinecraftClient mc, Config c, float td) {
         float t = Ui.time(3.0);
-        int idx = 0;
-        for (Entity e : mc.world.getEntities()) {
-            if (!(e instanceof LivingEntity) || !e.isAlive()) continue;
+        for (int i = 0; i < targets.size(); i++) {
+            LivingEntity e = targets.get(i);
+            if (e.removed || !e.isAlive()) continue;
             boolean self = e == mc.player;
             if (self && !thirdPerson) continue;
-            if (mc.player.squaredDistanceTo(e) > 128.0 * 128.0) continue;
             boolean pl = e instanceof PlayerEntity;
 
             double dx = MathHelper.lerp(td, e.lastRenderX, e.getX()) - e.getX();
             double dy = MathHelper.lerp(td, e.lastRenderY, e.getY()) - e.getY();
             double dz = MathHelper.lerp(td, e.lastRenderZ, e.getZ()) - e.getZ();
-            Box b = e.getBoundingBox().offset(dx, dy, dz);
-            idx++;
+            Box b = e.getBoundingBox();
+            bx1 = b.minX + dx; by1 = b.minY + dy; bz1 = b.minZ + dz;
+            bx2 = b.maxX + dx; by2 = b.maxY + dy; bz2 = b.maxZ + dz;
+            // быстрый отсев: центр бокса далеко позади камеры
+            if (depth((bx1 + bx2) / 2, (by1 + by2) / 2, (bz1 + bz2) / 2) < -3.0) continue;
 
             if (c.espEnabled && !self && (pl ? c.espPlayers : c.espMobs)) {
-                int col = c.espRainbow ? Ui.hue(t + idx * 0.07f) : (pl ? 0xFF4040 : 0x40FF40);
-                double[] bounds;
+                int col = c.espRainbow ? Ui.hue(t + i * 0.07f) : (pl ? 0xFF4040 : 0x40FF40);
+                boolean ok;
                 if (c.espMode == 0) {
-                    box3d(b, col);
-                    bounds = bounds(b, false);
+                    box3d(col);
+                    ok = bounds(false);
                 } else {
-                    bounds = bounds(b, true);
-                    if (bounds != null) rect2d(bounds, col);
+                    ok = bounds(true);
+                    if (ok) rect2d(col);
                 }
-                if (bounds != null) {
-                    Label l = new Label();
-                    l.minX = bounds[0]; l.minY = bounds[1]; l.maxX = bounds[2]; l.maxY = bounds[3];
-                    l.name = e.getName().getString();
-                    l.hp = ((LivingEntity) e).getHealth();
-                    l.max = ((LivingEntity) e).getMaxHealth();
-                    labels.add(l);
+                if (ok && lCount < MAX_TARGETS) {
+                    lMinX[lCount] = bMinX; lMinY[lCount] = bMinY; lMaxX[lCount] = bMaxX; lMaxY[lCount] = bMaxY;
+                    lHp[lCount] = e.getHealth();
+                    lMax[lCount] = e.getMaxHealth();
+                    lEnt[lCount] = e;
+                    lCount++;
                 }
             }
-            if (c.chinaHat && pl) hat(b, t);
+            if (c.chinaHat && pl) hat(t);
         }
     }
 
-    private static void hat(Box b, float t) {
-        double cx = (b.minX + b.maxX) / 2.0, cz = (b.minZ + b.maxZ) / 2.0;
-        double rimY = b.maxY + 0.02, apexY = b.maxY + 0.42, rad = 0.6;
+    private static void hat(float t) {
+        double cx = (bx1 + bx2) / 2.0, cz = (bz1 + bz2) / 2.0;
+        double rimY = by2 + 0.02, apexY = by2 + 0.42, rad = 0.6;
         int n = 24;
         double px = 0, pz = 0;
         for (int i = 0; i <= n; i++) {
@@ -190,52 +232,46 @@ public class Esp {
         }
     }
 
-    private static double[][] corners(Box b) {
-        double[][] c = new double[8][];
-        for (int i = 0; i < 8; i++) {
-            c[i] = new double[]{
-                    (i & 1) == 0 ? b.minX : b.maxX,
-                    (i & 2) == 0 ? b.minY : b.maxY,
-                    (i & 4) == 0 ? b.minZ : b.maxZ};
-        }
-        return c;
-    }
+    // углы текущего бокса по индексу 0..7
+    private static double cX(int i) { return (i & 1) == 0 ? bx1 : bx2; }
+    private static double cY(int i) { return (i & 2) == 0 ? by1 : by2; }
+    private static double cZ(int i) { return (i & 4) == 0 ? bz1 : bz2; }
 
-    private static final int[][] EDGES = {
-            {0, 1}, {2, 3}, {4, 5}, {6, 7},
-            {0, 2}, {1, 3}, {4, 6}, {5, 7},
-            {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+    private static final int[] EDGE_A = {0, 2, 4, 6, 0, 1, 4, 5, 0, 1, 2, 3};
+    private static final int[] EDGE_B = {1, 3, 5, 7, 2, 3, 6, 7, 4, 5, 6, 7};
 
-    private static void box3d(Box b, int col) {
-        double[][] c = corners(b);
-        for (int[] e : EDGES) {
-            double[] a = c[e[0]], d = c[e[1]];
-            line3(a[0], a[1], a[2], d[0], d[1], d[2], col);
+    private static void box3d(int col) {
+        for (int e = 0; e < 12; e++) {
+            int a = EDGE_A[e], b = EDGE_B[e];
+            line3(cX(a), cY(a), cZ(a), cX(b), cY(b), cZ(b), col);
         }
     }
 
-    /** Границы бокса на экране {minX, minY, maxX, maxY}. requireAll — все углы должны быть перед камерой. */
-    private static double[] bounds(Box b, boolean requireAll) {
+    /** Границы бокса на экране (bMinX..bMaxY). requireAll — все углы должны быть перед камерой. */
+    private static boolean bounds(boolean requireAll) {
         double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
         int seen = 0;
-        for (double[] p : corners(b)) {
-            double[] s = project(p[0], p[1], p[2]);
-            if (s == null) {
-                if (requireAll) return null;
+        for (int i = 0; i < 8; i++) {
+            if (!project(cX(i), cY(i), cZ(i))) {
+                if (requireAll) return false;
                 continue;
             }
             seen++;
-            minX = Math.min(minX, s[0]); maxX = Math.max(maxX, s[0]);
-            minY = Math.min(minY, s[1]); maxY = Math.max(maxY, s[1]);
+            if (sx < minX) minX = sx;
+            if (sx > maxX) maxX = sx;
+            if (sy < minY) minY = sy;
+            if (sy > maxY) maxY = sy;
         }
-        return seen >= 2 ? new double[]{minX, minY, maxX, maxY} : null;
+        if (seen < 2) return false;
+        bMinX = minX; bMinY = minY; bMaxX = maxX; bMaxY = maxY;
+        return true;
     }
 
-    private static void rect2d(double[] r, int col) {
-        line2(r[0], r[1], r[2], r[1], col);
-        line2(r[2], r[1], r[2], r[3], col);
-        line2(r[2], r[3], r[0], r[3], col);
-        line2(r[0], r[3], r[0], r[1], col);
+    private static void rect2d(int col) {
+        line2(bMinX, bMinY, bMaxX, bMinY, col);
+        line2(bMaxX, bMinY, bMaxX, bMaxY, col);
+        line2(bMaxX, bMaxY, bMinX, bMaxY, col);
+        line2(bMinX, bMaxY, bMinX, bMinY, col);
     }
 
     /** 3D-линия с обрезкой по ближней плоскости. */
@@ -249,9 +285,10 @@ public class Esp {
             double t = (NEAR + 1e-4 - zb) / (za - zb);
             bx += (ax - bx) * t; by += (ay - by) * t; bz += (az - bz) * t;
         }
-        double[] pa = project(ax, ay, az), pb = project(bx, by, bz);
-        if (pa == null || pb == null) return;
-        line2(pa[0], pa[1], pb[0], pb[1], col);
+        if (!project(ax, ay, az)) return;
+        double x1 = sx, y1 = sy;
+        if (!project(bx, by, bz)) return;
+        line2(x1, y1, sx, sy, col);
     }
 
     private static void line2(double x1, double y1, double x2, double y2, int col) {
@@ -260,21 +297,21 @@ public class Esp {
         bb.vertex(mat, (float) x2, (float) y2, 0.0f).color(r, g, b, 1.0f).next();
     }
 
-    // ---------------- HP слева от бокса + ник ----------------
-    private static void drawLabels(MatrixStack ms, MinecraftClient mc, Config c, List<Label> labels) {
+    // ---------------------------------------------------------------- HP слева от бокса + ник
+    private static void drawLabels(MatrixStack ms, MinecraftClient mc, Config c) {
         TextRenderer tr = mc.textRenderer;
-        for (Label l : labels) {
-            int minX = (int) l.minX, maxX = (int) l.maxX, minY = (int) l.minY, maxY = (int) l.maxY;
-            if (c.espHp && l.max > 0) {
-                double ratio = Math.max(0, Math.min(1, l.hp / l.max));
+        for (int i = 0; i < lCount; i++) {
+            int minX = (int) lMinX[i], maxX = (int) lMaxX[i], minY = (int) lMinY[i], maxY = (int) lMaxY[i];
+            if (c.espHp && lMax[i] > 0) {
+                double ratio = Math.max(0, Math.min(1, lHp[i] / lMax[i]));
                 int h = Math.max(4, maxY - minY);
                 int x2 = minX - 3, x1 = x2 - 2;
                 DrawableHelper.fill(ms, x1 - 1, minY - 1, x2 + 1, minY + h + 1, 0xB0000000);
                 int fillH = (int) (h * ratio);
                 DrawableHelper.fill(ms, x1, minY + h - fillH, x2, minY + h, 0xFF000000 | Ui.mix(0xFF3030, 0x30FF30, ratio));
             }
-            if (c.espName) {
-                String s = l.name + " " + (int) Math.ceil(l.hp);
+            if (c.espName && lEnt[i] != null) {
+                String s = lEnt[i].getName().getString() + " " + (int) Math.ceil(lHp[i]);
                 int w = tr.getWidth(s);
                 tr.drawWithShadow(ms, s, (float) ((minX + maxX) / 2.0 - w / 2.0), (float) (minY - 10), 0xFFFFFF);
             }

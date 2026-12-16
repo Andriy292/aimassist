@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public class ChatHudMixin {
     @ModifyVariable(method = "addMessage(Lnet/minecraft/text/Text;)V", at = @At("HEAD"), argsOnly = true)
     private Text aimassist$addCoords(Text message) {
+        com.example.aimassist.Diag.chat = true;
         return ChatCoords.process(message);
     }
 }

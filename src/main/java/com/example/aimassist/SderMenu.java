@@ -52,6 +52,7 @@ public class SderMenu extends Screen {
             inited = true;
             collapsed.add("Coming soon");
             collapsed.add("Ore Filter");
+            collapsed.add("Diagnostics");
         }
         tabs = build();
     }
@@ -298,7 +299,8 @@ public class SderMenu extends Screen {
                 tg("Mobs", () -> Config.I.espMobs, v -> Config.I.espMobs = v),
                 tg("HP bar", () -> Config.I.espHp, v -> Config.I.espHp = v),
                 tg("Nick", () -> Config.I.espName, v -> Config.I.espName = v),
-                tg("Rainbow", () -> Config.I.espRainbow, v -> Config.I.espRainbow = v)));
+                tg("Rainbow", () -> Config.I.espRainbow, v -> Config.I.espRainbow = v),
+                sl("Distance", 16, 128, 0, () -> Config.I.espDistance, v -> Config.I.espDistance = v)));
         visual.add(mod("China Hat", () -> Config.I.chinaHat, v -> Config.I.chinaHat = v));
         visual.add(mod("Chat Coords", () -> Config.I.chatCoords, v -> Config.I.chatCoords = v));
         visual.add(mod("Zoom (Z)", () -> Config.I.zoomEnabled, v -> Config.I.zoomEnabled = v,
@@ -364,6 +366,26 @@ public class SderMenu extends Screen {
                 new ButtonRow("Load", () -> { status = Config.loadSlot(slot) ? "loaded" : "slot is empty"; }),
                 new ButtonRow("Delete", () -> { Config.deleteSlot(slot); status = "deleted"; }),
                 new ButtonRow("Reset to defaults", () -> { Config.I = new Config(); Config.save(); status = "reset"; })));
+        List<Row> diagRows = new ArrayList<>();
+        String[] names = {"Keys", "SafeWalk", "AutoBridge", "AimAssist", "Aura", "ElytraTarget", "TriggerBot", "AutoOre",
+                "AutoClicker", "PlayerMods", "AutoArmor", "AutoTotem", "XRay", "Trail", "FpsBoost", "Feedback",
+                "ESP-targets", "ESP", "AimFrame", "HUD", "Zoom"};
+        for (final String n : names) {
+            diagRows.add(new TextRow(() -> {
+                Modules.Stat st = Modules.STATS.get(n);
+                if (st == null) return n + ": -";
+                return n + ": " + String.format("%.2f", st.ms) + " ms" + (st.errors > 0 ? "  ERROR: " + st.error : "");
+            }));
+        }
+        diagRows.add(new TextRow(() -> "Mixin silent (packet): " + (Diag.silentPacket ? "OK" : "NOT APPLIED")));
+        diagRows.add(new TextRow(() -> "Mixin silent (tick): " + (Diag.silentTick ? "OK" : "NOT APPLIED")));
+        diagRows.add(new TextRow(() -> "Mixin hitbox: " + (Diag.hitbox ? "OK" : "NOT APPLIED")));
+        diagRows.add(new TextRow(() -> "Mixin zoom: " + (Diag.zoom ? "OK" : "NOT APPLIED")));
+        diagRows.add(new TextRow(() -> "Mixin fog: " + (Diag.fog ? "OK" : "NOT APPLIED")));
+        diagRows.add(new TextRow(() -> "Mixin chat: " + (Diag.chat ? "OK" : "waiting for a chat message")));
+        Module diag = mod("Diagnostics", null, null);
+        diag.rows.addAll(diagRows);
+        settings.add(diag);
         settings.add(mod("Interface", null, null,
                 tg("Debug HUD", () -> Config.I.debug, v -> Config.I.debug = v),
                 new TextRow(() -> "Menu key: Right Shift (Controls)")));

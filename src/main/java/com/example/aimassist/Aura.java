@@ -47,7 +47,10 @@ public class Aura {
         if (c.auraAttack == 3 && p.isOnGround() && p.getAttackCooldownProgress(0.5f) >= 0.85f) Jump.request(2);
 
         // удар, если отправленный на сервер поворот уже смотрит на цель
-        double err = Silent.applied ? Silent.errorFromApplied(a[0], a[1]) : 999;
+        // если mixin подмены не подключился (смотри Settings -> Diagnostics), ориентируемся на расчётный поворот
+        boolean mixinOk = Diag.silentPacket || Diag.silentTick;
+        double err = Silent.applied ? Silent.errorFromApplied(a[0], a[1])
+                : (mixinOk ? 999 : Silent.errorFromComputed(a[0], a[1]));
         int hitMode = TriggerBot.auraHitMode(c.auraAttack);
         double cpsAdd = c.auraAttack == 4 ? 4.0 : 0.0;
         if (err < 14.0 && TriggerBot.ready(p, now, hitMode, cpsAdd)) {
@@ -56,7 +59,8 @@ public class Aura {
             Feedback.lastAttackMs = now;
             Debug.aura = "HIT " + best.getName().getString() + " [" + ATTACK[c.auraAttack] + "]";
         } else {
-            Debug.aura = best.getName().getString() + " off by " + (int) Math.min(err, 999) + " deg [" + ATTACK[c.auraAttack] + "]";
+            Debug.aura = best.getName().getString() + " off by " + (int) Math.min(err, 999) + " deg [" + ATTACK[c.auraAttack] + "]"
+                    + (mixinOk ? "" : " (mixin off)");
         }
     }
 }

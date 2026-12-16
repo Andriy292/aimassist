@@ -57,6 +57,7 @@ public class Config {
     public boolean espHp = true;
     public boolean espName = true;
     public boolean espRainbow = false;
+    public double espDistance = 64;          // дальность ESP (меньше = быстрее)
     public boolean chinaHat = false;
     public boolean chatCoords = false;
     public boolean fpsCounter = true;
@@ -146,6 +147,7 @@ public class Config {
         c.hitboxHeight = cl(c.hitboxHeight, 0, 0.5, 0.0);
         c.clickerCps = cl(c.clickerCps, 1, 20, 10);
         c.totemHealth = cl(c.totemHealth, 1, 20, 20);
+        c.espDistance = cl(c.espDistance, 16, 128, 64);
         if (c.triggerMode < 0 || c.triggerMode > 2) c.triggerMode = 0;
         if (c.espMode < 0 || c.espMode > 1) c.espMode = 0;
         if (c.aimPart < 0 || c.aimPart > 1) c.aimPart = 0;

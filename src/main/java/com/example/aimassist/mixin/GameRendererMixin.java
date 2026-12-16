@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class GameRendererMixin {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true, require = 0)
     private void aimassist$zoom(Camera camera, float tickDelta, boolean changingFov, CallbackInfoReturnable<Double> cir) {
+        com.example.aimassist.Diag.zoom = true;
         if (!changingFov) return;
         double f = Zoom.factor();
         if (f > 1.001) cir.setReturnValue(cir.getReturnValue() / f);

@@ -38,6 +38,11 @@ public class Silent {
         if (physicsMode) physicsRequested = true;
     }
 
+    /** Насколько расчётный (а не подтверждённый) поворот отличается от нужного. */
+    public static double errorFromComputed(float ty, float tp) {
+        return Math.hypot(MathHelper.wrapDegrees(ty - yaw), tp - pitch);
+    }
+
     /** Насколько реально отправленный на сервер поворот отличается от нужного. */
     public static double errorFromApplied(float ty, float tp) {
         return Math.hypot(MathHelper.wrapDegrees(ty - appliedYaw), tp - appliedPitch);

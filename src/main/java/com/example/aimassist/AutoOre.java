@@ -82,10 +82,7 @@ public class AutoOre {
 
         Block want = blocks()[i];
         if (target != null && mc.world.getBlockState(target).getBlock() != want) target = null;
-        if (target == null && --scanCooldown <= 0) {
-            scanCooldown = 10;
-            target = scan(mc, p, want, (int) c.oreRadius);
-        }
+        if (target == null) target = scanStep(mc, p, want, (int) c.oreRadius);
         if (target == null) { Debug.ore = "no " + NAMES[i] + " ore within " + (int) c.oreRadius; release(mc); return; }
 
         active = true;
@@ -105,23 +102,39 @@ public class AutoOre {
         mc.options.keyJump.setPressed(walk && p.horizontalCollision && p.isOnGround());
     }
 
-    private static BlockPos scan(MinecraftClient mc, ClientPlayerEntity p, Block want, int r) {
-        BlockPos o = p.getBlockPos();
+    // сканирование по слоям: по чуть-чуть каждый тик, без подвисаний
+    private static int sLayer = Integer.MIN_VALUE, sCool = 0;
+    private static BlockPos sBest, sOrigin;
+    private static double sBestD;
+
+    private static BlockPos scanStep(MinecraftClient mc, ClientPlayerEntity p, Block want, int r) {
+        if (sLayer == Integer.MIN_VALUE) {
+            if (--sCool > 0) return null;
+            sLayer = -r;
+            sBest = null;
+            sBestD = Double.MAX_VALUE;
+            sOrigin = p.getBlockPos();
+        }
         Vec3d eye = p.getCameraPosVec(1.0f);
         BlockPos.Mutable m = new BlockPos.Mutable();
-        BlockPos best = null;
-        double bestD = Double.MAX_VALUE;
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dy = -r; dy <= r; dy++) {
+        int per = Math.max(1, (2 * r + 1) / 6);
+        for (int k = 0; k < per && sLayer <= r; k++, sLayer++) {
+            int dy = sLayer;
+            for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
-                    m.set(o.getX() + dx, o.getY() + dy, o.getZ() + dz);
+                    m.set(sOrigin.getX() + dx, sOrigin.getY() + dy, sOrigin.getZ() + dz);
                     if (mc.world.getBlockState(m).getBlock() != want) continue;
                     double d = Vec3d.ofCenter(m).squaredDistanceTo(eye);
-                    if (d < bestD) { bestD = d; best = m.toImmutable(); }
+                    if (d < sBestD) { sBestD = d; sBest = m.toImmutable(); }
                 }
             }
         }
-        return best;
+        if (sLayer > r) {
+            sLayer = Integer.MIN_VALUE;
+            sCool = 20;
+            return sBest;
+        }
+        return null;
     }
 
     private static void release(MinecraftClient mc) {
