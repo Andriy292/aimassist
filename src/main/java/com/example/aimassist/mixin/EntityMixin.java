@@ -6,17 +6,20 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.Box;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Hitboxes: увеличивает хитбокс игроков и мобов (как выбрано в Targets). Видно на F3+B. */
+/**
+ * Hitboxes: расширяем "запас наведения" сущности — им игра пользуется только при наведении прицела
+ * (раз в кадр для ближайших сущностей), поэтому это не тормозит игру. Раньше был хук на getBoundingBox,
+ * который игра вызывает миллионы раз в секунду, — он и давал просадку FPS.
+ */
 @Mixin(Entity.class)
 public class EntityMixin {
-    @Inject(method = "getBoundingBox", at = @At("RETURN"), cancellable = true, require = 0)
-    private void aimassist$hitbox(CallbackInfoReturnable<Box> cir) {
+    @Inject(method = "getTargetingMargin", at = @At("RETURN"), cancellable = true, require = 0)
+    private void aimassist$margin(CallbackInfoReturnable<Float> cir) {
         Diag.hitbox = true;
         Config c = Config.I;
         if (!c.hitboxEnabled || (c.hitboxWidth <= 0.001 && c.hitboxHeight <= 0.001)) return;
@@ -26,6 +29,6 @@ public class EntityMixin {
         if (pl ? !c.players : !c.mobs) return;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc == null || mc.player == null || self == mc.player) return;
-        cir.setReturnValue(cir.getReturnValue().expand(c.hitboxWidth, c.hitboxHeight, c.hitboxWidth));
+        cir.setReturnValue(Math.max(cir.getReturnValue(), (float) Math.max(c.hitboxWidth, c.hitboxHeight)));
     }
 }

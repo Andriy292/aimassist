@@ -80,7 +80,8 @@ public class AimAssistMod implements ClientModInitializer {
             pauseToggle(screen, 54, "Trigger", () -> Config.I.triggerEnabled, v -> Config.I.triggerEnabled = v);
             pauseToggle(screen, 78, "Attack Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
             pauseToggle(screen, 102, "Auto Bridge", () -> Config.I.bridgeEnabled, v -> Config.I.bridgeEnabled = v);
-            pauseToggle(screen, 126, "Auto Ore", () -> Config.I.oreEnabled, v -> Config.I.oreEnabled = v);
+            pauseToggle(screen, 126, "Auto Clicker", () -> Config.I.clickerEnabled, v -> Config.I.clickerEnabled = v);
+            pauseToggle(screen, 150, "Auto Ore", () -> Config.I.oreEnabled, v -> Config.I.oreEnabled = v);
         });
     }
 

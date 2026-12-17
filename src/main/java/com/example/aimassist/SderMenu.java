@@ -21,8 +21,7 @@ public class SderMenu extends Screen {
     private static int tabIndex = 0;
     private static int slot = 0;
     private static String status = "";
-    private static boolean inited = false;
-    private static final Set<String> collapsed = new HashSet<>();
+    private static final Set<String> expandedSet = new HashSet<>(java.util.Collections.singleton("Attack Aura (K)"));
 
     private final Screen parent;
     private List<List<Module>> tabs;
@@ -48,12 +47,6 @@ public class SderMenu extends Screen {
     @Override
     protected void init() {
         openedAt = System.currentTimeMillis();
-        if (!inited) {
-            inited = true;
-            collapsed.add("Coming soon");
-            collapsed.add("Ore Filter");
-            collapsed.add("Diagnostics");
-        }
         tabs = build();
     }
 
@@ -189,7 +182,7 @@ public class SderMenu extends Screen {
 
         Module(String name, Supplier<Boolean> get, Consumer<Boolean> set) {
             this.name = name; this.get = get; this.set = set;
-            this.expanded = !collapsed.contains(name);
+            this.expanded = expandedSet.contains(name);
         }
     }
 
@@ -219,7 +212,7 @@ public class SderMenu extends Screen {
                 m.set.accept(!m.get.get());
             } else {
                 m.expanded = !m.expanded;
-                if (m.expanded) collapsed.remove(m.name); else collapsed.add(m.name);
+                if (m.expanded) expandedSet.add(m.name); else expandedSet.remove(m.name);
             }
             return true;
         }
@@ -249,6 +242,13 @@ public class SderMenu extends Screen {
                 tg("Players", () -> Config.I.players, v -> Config.I.players = v),
                 tg("Mobs", () -> Config.I.mobs, v -> Config.I.mobs = v),
                 tg("Visible only", () -> Config.I.visibleOnly, v -> Config.I.visibleOnly = v)));
+        combat.add(mod("Attack Aura (K)", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v,
+                cy("Attack", Aura.ATTACK, () -> Config.I.auraAttack, v -> Config.I.auraAttack = v),
+                cy("Rotation", new String[]{"Silent (body)", "Camera"}, () -> Config.I.auraMode, v -> Config.I.auraMode = v),
+                sl("Range (blocks)", 1, 6, 1, () -> Config.I.auraRange, v -> Config.I.auraRange = v),
+                sl("FOV (Camera)", 30, 360, 0, () -> Config.I.auraFov, v -> Config.I.auraFov = v),
+                sl("CPS (1.8 / Combo)", 1, 20, 0, () -> Config.I.cps, v -> Config.I.cps = v),
+                new TextRow(() -> "Silent = torso, Camera/Legit = head")));
         combat.add(mod("Aim Assist", () -> Config.I.enabled, v -> Config.I.enabled = v,
                 sl("Range", 1, 6, 1, () -> Config.I.range, v -> Config.I.range = v),
                 sl("FOV", 10, 360, 0, () -> Config.I.fov, v -> Config.I.fov = v),
@@ -261,19 +261,14 @@ public class SderMenu extends Screen {
                 sl("CPS (1.8 mode)", 1, 20, 0, () -> Config.I.cps, v -> Config.I.cps = v),
                 tg("Jump (1.9 Crits)", () -> Config.I.triggerJump, v -> Config.I.triggerJump = v),
                 tg("Direct attack", () -> Config.I.directAttack, v -> Config.I.directAttack = v)));
-        combat.add(mod("Attack Aura (K)", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v,
-                cy("Attack", Aura.ATTACK, () -> Config.I.auraAttack, v -> Config.I.auraAttack = v),
-                cy("Rotation", new String[]{"Silent (body)", "Camera"}, () -> Config.I.auraMode, v -> Config.I.auraMode = v),
-                sl("Range (blocks)", 1, 6, 1, () -> Config.I.auraRange, v -> Config.I.auraRange = v),
-                sl("FOV (Camera)", 30, 360, 0, () -> Config.I.auraFov, v -> Config.I.auraFov = v),
-                sl("CPS (1.8 / Combo)", 1, 20, 0, () -> Config.I.cps, v -> Config.I.cps = v),
-                new TextRow(() -> "Silent = torso, Camera/Legit = head")));
-        combat.add(mod("Target HUD", () -> Config.I.targetHud, v -> Config.I.targetHud = v));
-        combat.add(mod("Hit Sound", () -> Config.I.hitSound, v -> Config.I.hitSound = v,
-                cy("Sound", Feedback.SOUNDS, () -> Config.I.hitSoundType, v -> Config.I.hitSoundType = v),
-                sl("Volume", 0, 2, 1, () -> Config.I.hitVolume, v -> Config.I.hitVolume = v)));
-        combat.add(mod("Kill Effect", () -> Config.I.killEffect, v -> Config.I.killEffect = v,
-                cy("Effect", Feedback.KILLS, () -> Config.I.killEffectType, v -> Config.I.killEffectType = v)));
+        combat.add(mod("Auto Clicker", () -> Config.I.clickerEnabled, v -> Config.I.clickerEnabled = v,
+                sl("CPS", 1, 20, 0, () -> Config.I.clickerCps, v -> Config.I.clickerCps = v),
+                tg("Only on entity", () -> Config.I.clickerOnlyEntity, v -> Config.I.clickerOnlyEntity = v)));
+        combat.add(mod("Hitboxes (F3+B)", () -> Config.I.hitboxEnabled, v -> Config.I.hitboxEnabled = v,
+                sl("Width", 0, 1.0, 2, () -> Config.I.hitboxWidth, v -> Config.I.hitboxWidth = v),
+                sl("Height", 0, 0.5, 2, () -> Config.I.hitboxHeight, v -> Config.I.hitboxHeight = v)));
+        combat.add(mod("Auto Totem", () -> Config.I.totemEnabled, v -> Config.I.totemEnabled = v,
+                sl("Take when HP <=", 1, 20, 0, () -> Config.I.totemHealth, v -> Config.I.totemHealth = v)));
         combat.add(mod("Elytra Target", () -> Config.I.elytraTarget, v -> Config.I.elytraTarget = v,
                 sl("Range", 10, 100, 0, () -> Config.I.elytraRange, v -> Config.I.elytraRange = v),
                 tg("Auto firework", () -> Config.I.elytraAutoFirework, v -> Config.I.elytraAutoFirework = v),
@@ -281,14 +276,6 @@ public class SderMenu extends Screen {
                 tg("Auto sword", () -> Config.I.elytraAutoSword, v -> Config.I.elytraAutoSword = v),
                 tg("Attack on pass", () -> Config.I.elytraAttack, v -> Config.I.elytraAttack = v),
                 new TextRow(() -> "Firework key: Controls -> Sder alpha")));
-        combat.add(mod("Hitboxes (F3+B)", () -> Config.I.hitboxEnabled, v -> Config.I.hitboxEnabled = v,
-                sl("Width", 0, 1.0, 2, () -> Config.I.hitboxWidth, v -> Config.I.hitboxWidth = v),
-                sl("Height", 0, 0.5, 2, () -> Config.I.hitboxHeight, v -> Config.I.hitboxHeight = v)));
-        combat.add(mod("Auto Clicker", () -> Config.I.clickerEnabled, v -> Config.I.clickerEnabled = v,
-                sl("CPS", 1, 20, 0, () -> Config.I.clickerCps, v -> Config.I.clickerCps = v),
-                tg("Only on entity", () -> Config.I.clickerOnlyEntity, v -> Config.I.clickerOnlyEntity = v)));
-        combat.add(mod("Auto Totem", () -> Config.I.totemEnabled, v -> Config.I.totemEnabled = v,
-                sl("Take when HP <=", 1, 20, 0, () -> Config.I.totemHealth, v -> Config.I.totemHealth = v)));
         t.add(combat);
 
         // ---------------- Visual ----------------
@@ -302,6 +289,12 @@ public class SderMenu extends Screen {
                 tg("Rainbow", () -> Config.I.espRainbow, v -> Config.I.espRainbow = v),
                 sl("Distance", 16, 128, 0, () -> Config.I.espDistance, v -> Config.I.espDistance = v)));
         visual.add(mod("China Hat", () -> Config.I.chinaHat, v -> Config.I.chinaHat = v));
+        visual.add(mod("Target HUD", () -> Config.I.targetHud, v -> Config.I.targetHud = v));
+        visual.add(mod("Hit Sound", () -> Config.I.hitSound, v -> Config.I.hitSound = v,
+                cy("Sound", Feedback.SOUNDS, () -> Config.I.hitSoundType, v -> Config.I.hitSoundType = v),
+                sl("Volume", 0, 2, 1, () -> Config.I.hitVolume, v -> Config.I.hitVolume = v)));
+        visual.add(mod("Kill Effect", () -> Config.I.killEffect, v -> Config.I.killEffect = v,
+                cy("Effect", Feedback.KILLS, () -> Config.I.killEffectType, v -> Config.I.killEffectType = v)));
         visual.add(mod("Chat Coords", () -> Config.I.chatCoords, v -> Config.I.chatCoords = v));
         visual.add(mod("Zoom (Z)", () -> Config.I.zoomEnabled, v -> Config.I.zoomEnabled = v,
                 sl("Factor", 1.5, 10, 1, () -> Config.I.zoomFactor, v -> Config.I.zoomFactor = v)));
@@ -485,6 +478,11 @@ public class SderMenu extends Screen {
     }
 
     // ------------------------------------------------------------------ ввод
+    private Row pressRow = null;
+    private int pressBtn = 0;
+    private double pressX, pressY;
+    private boolean moved = false;
+
     @Override
     public boolean mouseClicked(double mxD, double myD, int btn) {
         int mx = (int) mxD, my = (int) myD;
@@ -501,25 +499,47 @@ public class SderMenu extends Screen {
                 return true;
             }
         }
+        pressRow = null;
+        dragScroll = false;
         if (mx >= cx && mx < cx + cw + 8 && my >= cy && my < cy + ch) {
             for (Row r : visible) {
-                if (r.hit(mx, my) && r.press(mx, my, btn)) return true;
+                if (r.hit(mx, my)) { pressRow = r; break; }
             }
-            dragScroll = true;
+            pressBtn = btn;
+            pressX = mxD;
+            pressY = myD;
+            moved = false;
+            dragScroll = true; // палец вниз по списку = прокрутка, нажатие срабатывает только при отпускании без сдвига
         }
         return true;
     }
 
     @Override
     public boolean mouseDragged(double mx, double my, int btn, double dx, double dy) {
-        if (dragging != null) dragging.update((int) mx);
-        else if (dragScroll) scrollTarget -= dy;
+        if (dragging != null) { dragging.update((int) mx); return true; }
+        if (!dragScroll) return true;
+        double tdx = mx - pressX, tdy = my - pressY;
+        // горизонтальный сдвиг по слайдеру = перетаскивание слайдера
+        if (!moved && pressRow instanceof SliderRow && Math.abs(tdx) > 3 && Math.abs(tdx) > Math.abs(tdy)) {
+            dragging = (SliderRow) pressRow;
+            pressRow = null;
+            dragging.update((int) mx);
+            return true;
+        }
+        if (Math.abs(tdy) > 4) { moved = true; pressRow = null; }
+        if (moved) scrollTarget -= dy;
         return true;
     }
 
     @Override
     public boolean mouseReleased(double mx, double my, int btn) {
+        if (dragging == null && pressRow != null && !moved && pressRow.hit((int) mx, (int) my)) {
+            Row r = pressRow;
+            if (r instanceof SliderRow) ((SliderRow) r).update((int) mx);
+            else r.press((int) mx, (int) my, pressBtn);
+        }
         dragging = null;
+        pressRow = null;
         dragScroll = false;
         return true;
     }

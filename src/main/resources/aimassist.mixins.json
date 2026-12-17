@@ -7,6 +7,7 @@
     "ChatHudMixin",
     "ClientPlayerEntityMixin",
     "EntityMixin",
+    "EntityRenderDispatcherMixin",
     "GameRendererMixin",
     "GameRendererAccessor",
     "BackgroundRendererMixin"

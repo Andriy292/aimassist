@@ -14,6 +14,15 @@ import net.minecraft.util.math.Vec3d;
 public class Aura {
     public static final String[] ATTACK = {"1.8 Spam", "1.9", "1.9 Crits", "Jump Crits", "Combo", "Legit (no packet)"};
 
+    /** Расстояние от глаз до ближайшей точки хитбокса цели. */
+    private static double distToBox(Vec3d eye, Entity e) {
+        net.minecraft.util.math.Box b = e.getBoundingBox();
+        double dx = Math.max(Math.max(b.minX - eye.x, 0), eye.x - b.maxX);
+        double dy = Math.max(Math.max(b.minY - eye.y, 0), eye.y - b.maxY);
+        double dz = Math.max(Math.max(b.minZ - eye.z, 0), eye.z - b.maxZ);
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity p = mc.player;
@@ -27,7 +36,8 @@ public class Aura {
         Entity best = null;
         double bd = Double.MAX_VALUE;
         for (Entity e : mc.world.getEntities()) {
-            if (!AimAssist.valid(p, e, c.auraRange)) continue;
+            if (!AimAssist.valid(p, e, c.auraRange + 2.0)) continue;
+            if (distToBox(p.getCameraPosVec(1.0f), e) > c.auraRange) continue;
             double d = p.squaredDistanceTo(e);
             if (d < bd) { bd = d; best = e; }
         }

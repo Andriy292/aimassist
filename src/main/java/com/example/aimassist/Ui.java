@@ -53,7 +53,7 @@ public class Ui {
         b.begin(GL11.GL_QUADS, VertexFormats.POSITION_COLOR);
 
         float mx = (x1 + x2) / 2f, my = (y1 + y2) / 2f;
-        int seg = r < 2f ? 1 : 10;
+        int seg = r < 2f ? 1 : (r <= 5f ? 3 : (r <= 9f ? 5 : 8));
         // обход по контуру против часовой стрелки: верх-лево -> низ-лево -> низ-право -> верх-право
         float[] cx = {x1 + r, x1 + r, x2 - r, x2 - r};
         float[] cy = {y1 + r, y2 - r, y2 - r, y1 + r};
