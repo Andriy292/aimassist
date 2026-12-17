@@ -340,8 +340,13 @@ public class SderMenu extends Screen {
                 sl("Multiplier", 1, 3, 1, () -> Config.I.jumpMult, v -> Config.I.jumpMult = v)));
         misc.add(mod("Auto Bridge", () -> Config.I.bridgeEnabled, v -> Config.I.bridgeEnabled = v,
                 cy("Mode", AutoBridge.MODES, () -> Config.I.bridgeMode, v -> Config.I.bridgeMode = v),
+                cy("Rotation", new String[]{"Body (silent)", "Camera"}, () -> Config.I.bridgeBody ? 0 : 1, v -> Config.I.bridgeBody = (v == 0)),
                 sl("Look time (ms)", 0, 2000, 0, () -> Config.I.bridgeLook, v -> Config.I.bridgeLook = v),
                 tg("Direct fallback", () -> Config.I.bridgeDirect, v -> Config.I.bridgeDirect = v)));
+        misc.add(mod("Auto Bamboo (B)", () -> Config.I.bambooEnabled, v -> Config.I.bambooEnabled = v,
+                sl("Time (sec)", 1, 4, 1, () -> Config.I.bambooSeconds, v -> Config.I.bambooSeconds = v),
+                new ButtonRow("Throw now", () -> AutoBamboo.start(net.minecraft.client.MinecraftClient.getInstance())),
+                new TextRow(() -> "Throws all splash potions in hotbar at your feet")));
         misc.add(mod("Safe Walk", () -> Config.I.safeWalk, v -> Config.I.safeWalk = v));
         misc.add(mod("Auto Armor", () -> Config.I.autoArmor, v -> Config.I.autoArmor = v));
         misc.add(mod("Coming soon", null, null,

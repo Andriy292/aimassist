@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class AimAssistMod implements ClientModInitializer {
-    public static KeyBinding toggleKey, menuKey, triggerKey, auraKey, zoomKey, fireworkKey;
+    public static KeyBinding toggleKey, menuKey, triggerKey, auraKey, zoomKey, fireworkKey, bambooKey;
 
     @Override
     public void onInitializeClient() {
@@ -31,6 +31,7 @@ public class AimAssistMod implements ClientModInitializer {
         auraKey = reg("key.aimassist.aura", GLFW.GLFW_KEY_K);
         zoomKey = reg("key.aimassist.zoom", GLFW.GLFW_KEY_Z);
         fireworkKey = reg("key.aimassist.firework", GLFW.GLFW_KEY_V);
+        bambooKey = reg("key.aimassist.bamboo", GLFW.GLFW_KEY_B);
         menuKey = reg("key.aimassist.menu", GLFW.GLFW_KEY_RIGHT_SHIFT);
         Zoom.key = zoomKey;
 
@@ -44,6 +45,7 @@ public class AimAssistMod implements ClientModInitializer {
             Modules.run("AimAssist", () -> AimAssist.tick(mc));
             Modules.run("Aura", () -> Aura.tick(mc));
             Modules.run("ElytraTarget", () -> ElytraTarget.tick(mc));
+            Modules.run("AutoBamboo", () -> AutoBamboo.tick(mc));
             Modules.run("TriggerBot", () -> TriggerBot.tick(mc));
             Modules.run("AutoOre", () -> AutoOre.tick(mc));
             Modules.run("AutoClicker", () -> AutoClicker.tick(mc));
@@ -114,6 +116,7 @@ public class AimAssistMod implements ClientModInitializer {
         while (triggerKey.wasPressed()) flip(mc, "Trigger Bot", () -> Config.I.triggerEnabled, v -> Config.I.triggerEnabled = v);
         while (auraKey.wasPressed()) flip(mc, "Attack Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
         while (fireworkKey.wasPressed()) ElytraTarget.fireworkRequested = true;
+        while (bambooKey.wasPressed()) AutoBamboo.start(mc);
         while (menuKey.wasPressed()) mc.openScreen(new SderMenu(null));
     }
 }

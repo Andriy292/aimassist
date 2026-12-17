@@ -118,6 +118,7 @@ public class AutoBridge {
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity p = mc.player;
+        if (AutoBamboo.running()) return;
         if (!c.bridgeEnabled || p == null || mc.world == null || mc.currentScreen != null) {
             release(p);
             Debug.bridge = "off";
@@ -172,7 +173,8 @@ public class AutoBridge {
             // ставить нечего — держим взгляд на последнем поставленном блоке
             if (lookPoint != null && now < lookUntil) {
                 float[] a = AimAssist.angles(eye, lookPoint.x, lookPoint.y, lookPoint.z);
-                AimAssist.step(p, a[0], a[1], speed);
+                if (c.bridgeBody) Silent.aim(p, a[0], a[1], 70.0f, false);   // тело и голова смотрят на блок, камера твоя
+                else AimAssist.step(p, a[0], a[1], speed);
                 Debug.bridge = "looking at placed block";
             } else {
                 lookPoint = null;
@@ -183,7 +185,15 @@ public class AutoBridge {
 
         // голова поворачивается к грани
         float[] a = AimAssist.angles(eye, found.point.x, found.point.y, found.point.z);
-        double err = AimAssist.step(p, a[0], a[1], speed);
+        double err;
+        if (c.bridgeBody) {
+            // Body aim: поворачиваем тело и голову (silent), камера остаётся там, куда смотришь ты
+            Silent.aim(p, a[0], a[1], 70.0f, false);
+            boolean mixinOk = Diag.silentPacket || Diag.silentTick;
+            err = Silent.applied ? Silent.errorFromApplied(a[0], a[1]) : (mixinOk ? 999 : Silent.errorFromComputed(a[0], a[1]));
+        } else {
+            err = AimAssist.step(p, a[0], a[1], speed);
+        }
         lookPoint = found.point;
         lookUntil = now + (long) c.bridgeLook;
 
@@ -192,7 +202,7 @@ public class AutoBridge {
             return;
         }
 
-        if (found.viaKey) {
+        if (found.viaKey && !c.bridgeBody) {
             // нажимаем кнопку "использовать", когда прицел уже на нужной грани
             if (mc.crosshairTarget instanceof BlockHitResult) {
                 BlockHitResult cr = (BlockHitResult) mc.crosshairTarget;

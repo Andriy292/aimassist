@@ -91,7 +91,10 @@ public class Config {
     public int bridgeMode = 1;               // 0 = Legit, 1 = Normal, 2 = Super
     public double bridgeLook = 1000;         // сколько мс голова смотрит на поставленный блок
     public boolean bridgeDirect = false;     // запасной способ, если нажатием кнопки не попасть в грань
+    public boolean bridgeBody = true;        // Auto Bridge: поворот телом (silent), а не камерой
     public boolean safeWalk = false;
+    public boolean bambooEnabled = false;    // Auto Bamboo: бросок всех взрывных зелий под ноги
+    public double bambooSeconds = 2.0;
     public boolean autoArmor = false;
     public boolean elytraTarget = false;
     public double elytraRange = 60;
@@ -148,6 +151,7 @@ public class Config {
         c.clickerCps = cl(c.clickerCps, 1, 20, 10);
         c.totemHealth = cl(c.totemHealth, 1, 20, 20);
         c.espDistance = cl(c.espDistance, 16, 128, 64);
+        c.bambooSeconds = cl(c.bambooSeconds, 1, 4, 2.0);
         if (c.triggerMode < 0 || c.triggerMode > 2) c.triggerMode = 0;
         if (c.espMode < 0 || c.espMode > 1) c.espMode = 0;
         if (c.aimPart < 0 || c.aimPart > 1) c.aimPart = 0;

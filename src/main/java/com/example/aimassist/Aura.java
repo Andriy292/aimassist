@@ -29,7 +29,7 @@ public class Aura {
         if (p == null || mc.world == null) return;
         if (!c.auraEnabled) { Debug.aura = "off"; return; }
         if (c.auraCamera()) { Debug.aura = "camera/legit mode (see AIM/TRIG)"; return; }
-        if (c.oreEnabled || c.bridgeEnabled) { Debug.aura = "paused"; return; }
+        if (c.oreEnabled || c.bridgeEnabled || AutoBamboo.running()) { Debug.aura = "paused"; return; }
         if (mc.currentScreen != null) { Debug.aura = "menu open"; return; }
 
         // ближайшая подходящая цель в радиусе Attack Aura

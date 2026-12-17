@@ -81,6 +81,7 @@ public class Hud {
                 {"Attack Aura", AimAssistMod.auraKey, c.auraEnabled},
                 {"Zoom", AimAssistMod.zoomKey, c.zoomEnabled},
                 {"Firework", AimAssistMod.fireworkKey, c.elytraTarget},
+                {"Auto Bamboo", AimAssistMod.bambooKey, c.bambooEnabled},
                 {"Menu", AimAssistMod.menuKey, true}
         };
         int w = 0;
