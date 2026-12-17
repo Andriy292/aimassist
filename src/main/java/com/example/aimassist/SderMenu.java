@@ -372,6 +372,7 @@ public class SderMenu extends Screen {
         }
         diagRows.add(new TextRow(() -> "Mixin silent (packet): " + (Diag.silentPacket ? "OK" : "NOT APPLIED")));
         diagRows.add(new TextRow(() -> "Mixin silent (tick): " + (Diag.silentTick ? "OK" : "NOT APPLIED")));
+        diagRows.add(new TextRow(() -> "Mixin body model (F5): " + (Diag.bodyRender ? "OK" : "NOT APPLIED")));
         diagRows.add(new TextRow(() -> "Mixin hitbox: " + (Diag.hitbox ? "OK" : "NOT APPLIED")));
         diagRows.add(new TextRow(() -> "Mixin zoom: " + (Diag.zoom ? "OK" : "NOT APPLIED")));
         diagRows.add(new TextRow(() -> "Mixin fog: " + (Diag.fog ? "OK" : "NOT APPLIED")));
