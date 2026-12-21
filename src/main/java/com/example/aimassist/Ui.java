@@ -13,6 +13,9 @@ import org.lwjgl.opengl.GL11;
 public class Ui {
     public static final int ACCENT = 0x8E5CFF;
 
+    private static final float[] CX = new float[4], CY = new float[4], PX = new float[40], PY = new float[40];
+    private static final double[] START = {270, 180, 90, 0};
+
     public static int argb(int alpha, int rgb) {
         return (Math.max(0, Math.min(255, alpha)) << 24) | (rgb & 0xFFFFFF);
     }
@@ -55,28 +58,25 @@ public class Ui {
         float mx = (x1 + x2) / 2f, my = (y1 + y2) / 2f;
         int seg = r < 2f ? 1 : (r <= 5f ? 3 : (r <= 9f ? 5 : 8));
         // обход по контуру против часовой стрелки: верх-лево -> низ-лево -> низ-право -> верх-право
-        float[] cx = {x1 + r, x1 + r, x2 - r, x2 - r};
-        float[] cy = {y1 + r, y2 - r, y2 - r, y1 + r};
-        double[] start = {270, 180, 90, 0};
+        CX[0] = x1 + r; CX[1] = x1 + r; CX[2] = x2 - r; CX[3] = x2 - r;
+        CY[0] = y1 + r; CY[1] = y2 - r; CY[2] = y2 - r; CY[3] = y1 + r;
         int n = 4 * (seg + 1);
-        float[] px = new float[n + 1], py = new float[n + 1];
         int k = 0;
         for (int c = 0; c < 4; c++) {
             for (int i = 0; i <= seg; i++) {
-                double ang = Math.toRadians(start[c] - 90.0 * i / seg);
-                px[k] = (float) (cx[c] + r * Math.cos(ang));
-                py[k] = (float) (cy[c] + r * Math.sin(ang));
+                double ang = Math.toRadians(START[c] - 90.0 * i / seg);
+                PX[k] = (float) (CX[c] + r * Math.cos(ang));
+                PY[k] = (float) (CY[c] + r * Math.sin(ang));
                 k++;
             }
         }
-        px[n] = px[0];
-        py[n] = py[0];
+        PX[n] = PX[0];
+        PY[n] = PY[0];
         for (int i = 0; i < n; i++) {
-            // треугольник (центр, P[i], P[i+1]) как вырожденный четырёхугольник
             b.vertex(m, mx, my, 0f).color(fr, fg, fb, fa).next();
-            b.vertex(m, px[i], py[i], 0f).color(fr, fg, fb, fa).next();
-            b.vertex(m, px[i + 1], py[i + 1], 0f).color(fr, fg, fb, fa).next();
-            b.vertex(m, px[i + 1], py[i + 1], 0f).color(fr, fg, fb, fa).next();
+            b.vertex(m, PX[i], PY[i], 0f).color(fr, fg, fb, fa).next();
+            b.vertex(m, PX[i + 1], PY[i + 1], 0f).color(fr, fg, fb, fa).next();
+            b.vertex(m, PX[i + 1], PY[i + 1], 0f).color(fr, fg, fb, fa).next();
         }
         t.draw();
         RenderSystem.enableTexture();

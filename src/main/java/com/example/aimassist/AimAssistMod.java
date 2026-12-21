@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class AimAssistMod implements ClientModInitializer {
-    public static KeyBinding toggleKey, menuKey, triggerKey, auraKey, zoomKey, fireworkKey, bambooKey;
+    public static KeyBinding toggleKey, menuKey, triggerKey, auraKey, zoomKey, fireworkKey, bambooKey, danceKey;
 
     @Override
     public void onInitializeClient() {
@@ -32,6 +32,7 @@ public class AimAssistMod implements ClientModInitializer {
         zoomKey = reg("key.aimassist.zoom", GLFW.GLFW_KEY_Z);
         fireworkKey = reg("key.aimassist.firework", GLFW.GLFW_KEY_V);
         bambooKey = reg("key.aimassist.bamboo", GLFW.GLFW_KEY_B);
+        danceKey = reg("key.aimassist.dance", GLFW.GLFW_KEY_X);
         menuKey = reg("key.aimassist.menu", GLFW.GLFW_KEY_RIGHT_SHIFT);
         Zoom.key = zoomKey;
 
@@ -59,15 +60,16 @@ public class AimAssistMod implements ClientModInitializer {
             Modules.run("Trail", () -> Trail.tick(mc));
             Modules.run("FpsBoost", () -> FpsBoost.tick(mc));
             Modules.run("Feedback", () -> Feedback.tick(mc));
+            Modules.run("Dance", () -> Dance.tick(mc));
             Modules.run("ESP-targets", () -> Esp.tick(mc));
         });
 
         // Покадровые вещи: камера кадра для оверлея, плавная наводка, zoom, HUD
         WorldRenderEvents.LAST.register(ctx -> Modules.run("ESP-capture", () -> Esp.capture(ctx)));
         HudRenderCallback.EVENT.register((ms, td) -> Modules.run("Zoom", () -> Zoom.frame(MinecraftClient.getInstance())));
-        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("ESP", () -> Esp.hud(ms, td)));
+        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("ESP", () -> { if (Config.I.overlay) Esp.hud(ms, td); }));
         HudRenderCallback.EVENT.register((ms, td) -> Modules.run("AimFrame", () -> AimAssist.frame(MinecraftClient.getInstance(), td)));
-        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("HUD", () -> Hud.hud(ms, td)));
+        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("HUD", () -> { if (Config.I.overlay) Hud.hud(ms, td); }));
         HudRenderCallback.EVENT.register((ms, td) -> Modules.run("Debug", () -> Debug.hud(ms, td)));
 
         // При выходе возвращаем настройки графики (если был FPS Boost)
@@ -117,6 +119,10 @@ public class AimAssistMod implements ClientModInitializer {
         while (auraKey.wasPressed()) flip(mc, "Attack Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
         while (fireworkKey.wasPressed()) ElytraTarget.fireworkRequested = true;
         while (bambooKey.wasPressed()) AutoBamboo.start(mc);
+        while (danceKey.wasPressed()) {
+            if (Config.I.danceEnabled) Dance.toggle();
+            else if (mc.player != null) mc.player.sendMessage(new LiteralText("Dance выключен (включи в Visual)"), true);
+        }
         while (menuKey.wasPressed()) mc.openScreen(new SderMenu(null));
     }
 }

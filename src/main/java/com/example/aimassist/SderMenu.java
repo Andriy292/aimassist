@@ -295,6 +295,10 @@ public class SderMenu extends Screen {
                 sl("Volume", 0, 2, 1, () -> Config.I.hitVolume, v -> Config.I.hitVolume = v)));
         visual.add(mod("Kill Effect", () -> Config.I.killEffect, v -> Config.I.killEffect = v,
                 cy("Effect", Feedback.KILLS, () -> Config.I.killEffectType, v -> Config.I.killEffectType = v)));
+        visual.add(mod("Dance (X)", () -> Config.I.danceEnabled, v -> Config.I.danceEnabled = v,
+                sl("Speed", 0.5, 2.0, 1, () -> Config.I.danceSpeed, v -> Config.I.danceSpeed = v),
+                new ButtonRow("Start / stop dance", () -> { if (Config.I.danceEnabled) Dance.toggle(); }),
+                new TextRow(() -> "Visible in 3rd person (F5), only on your screen")));
         visual.add(mod("Chat Coords", () -> Config.I.chatCoords, v -> Config.I.chatCoords = v));
         visual.add(mod("Zoom (Z)", () -> Config.I.zoomEnabled, v -> Config.I.zoomEnabled = v,
                 sl("Factor", 1.5, 10, 1, () -> Config.I.zoomFactor, v -> Config.I.zoomFactor = v)));
@@ -366,7 +370,7 @@ public class SderMenu extends Screen {
                 new ButtonRow("Reset to defaults", () -> { Config.I = new Config(); Config.save(); status = "reset"; })));
         List<Row> diagRows = new ArrayList<>();
         String[] names = {"Keys", "SafeWalk", "AutoBridge", "AimAssist", "Aura", "ElytraTarget", "TriggerBot", "AutoOre",
-                "AutoClicker", "PlayerMods", "AutoArmor", "AutoTotem", "XRay", "Trail", "FpsBoost", "Feedback",
+                "AutoClicker", "AutoBamboo", "Dance", "PlayerMods", "AutoArmor", "AutoTotem", "XRay", "Trail", "FpsBoost", "Feedback",
                 "ESP-targets", "ESP", "AimFrame", "HUD", "Zoom"};
         for (final String n : names) {
             diagRows.add(new TextRow(() -> {
@@ -375,9 +379,17 @@ public class SderMenu extends Screen {
                 return n + ": " + String.format("%.2f", st.ms) + " ms" + (st.errors > 0 ? "  ERROR: " + st.error : "");
             }));
         }
+        diagRows.add(new TextRow(() -> {
+            double sum = 0;
+            for (String nm : new String[]{"ESP-capture", "ESP", "AimFrame", "HUD", "Zoom", "Debug"}) {
+                Modules.Stat st = Modules.STATS.get(nm);
+                if (st != null) sum += st.ms;
+            }
+            return "FRAME COST of mod: " + String.format("%.2f", sum) + " ms";
+        }));
         diagRows.add(new TextRow(() -> "Mixin silent (packet): " + (Diag.silentPacket ? "OK" : "NOT APPLIED")));
         diagRows.add(new TextRow(() -> "Mixin silent (tick): " + (Diag.silentTick ? "OK" : "NOT APPLIED")));
-        diagRows.add(new TextRow(() -> "Mixin body model (F5): " + (Diag.bodyRender ? "OK" : "NOT APPLIED")));
+        diagRows.add(new TextRow(() -> "Mixin player model (F5/dance): " + (Diag.playerModel ? "OK" : "NOT APPLIED")));
         diagRows.add(new TextRow(() -> "Mixin hitbox: " + (Diag.hitbox ? "OK" : "NOT APPLIED")));
         diagRows.add(new TextRow(() -> "Mixin zoom: " + (Diag.zoom ? "OK" : "NOT APPLIED")));
         diagRows.add(new TextRow(() -> "Mixin fog: " + (Diag.fog ? "OK" : "NOT APPLIED")));
@@ -386,6 +398,7 @@ public class SderMenu extends Screen {
         diag.rows.addAll(diagRows);
         settings.add(diag);
         settings.add(mod("Interface", null, null,
+                tg("Overlay (HUD + ESP)", () -> Config.I.overlay, v -> Config.I.overlay = v),
                 tg("Debug HUD", () -> Config.I.debug, v -> Config.I.debug = v),
                 new TextRow(() -> "Menu key: Right Shift (Controls)")));
         settings.add(mod("About", null, null,

@@ -85,7 +85,7 @@ public class Esp {
     // ---------------------------------------------------------------- камера кадра
     public static void capture(WorldRenderContext ctx) {
         Config cfg = Config.I;
-        if (!(cfg.espEnabled || cfg.chinaHat || cfg.trail || cfg.xray)) { have = false; return; }
+        if (!cfg.overlay || !(cfg.espEnabled || cfg.chinaHat || cfg.trail || cfg.xray)) { have = false; return; }
         MinecraftClient mc = MinecraftClient.getInstance();
         Camera cam = ctx.camera();
         Vec3d p = cam.getPos();

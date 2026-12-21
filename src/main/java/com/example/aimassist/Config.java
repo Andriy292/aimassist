@@ -62,6 +62,9 @@ public class Config {
     public boolean chatCoords = false;
     public boolean fpsCounter = true;
     public boolean watermark = true;
+    public boolean overlay = true;           // общий выключатель оверлеев (HUD и ESP) — удобно проверять FPS
+    public boolean danceEnabled = false;     // Dance (клавиша X)
+    public double danceSpeed = 1.0;
     public boolean pingCounter = true;
     public boolean keybindHud = true;
     public boolean zoomEnabled = true;
@@ -151,6 +154,7 @@ public class Config {
         c.clickerCps = cl(c.clickerCps, 1, 20, 10);
         c.totemHealth = cl(c.totemHealth, 1, 20, 20);
         c.espDistance = cl(c.espDistance, 16, 128, 64);
+        c.danceSpeed = cl(c.danceSpeed, 0.5, 2.0, 1.0);
         c.bambooSeconds = cl(c.bambooSeconds, 1, 4, 2.0);
         if (c.triggerMode < 0 || c.triggerMode > 2) c.triggerMode = 0;
         if (c.espMode < 0 || c.espMode > 1) c.espMode = 0;

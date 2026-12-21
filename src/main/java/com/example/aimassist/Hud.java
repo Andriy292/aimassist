@@ -22,6 +22,12 @@ import java.util.List;
 public class Hud {
     private static int frames, fps;
     private static long lastSec = System.nanoTime();
+    private static final String SEP = "  |  ";
+    private static int sepW = 0;
+    private static String[] wmParts = new String[0];
+    private static int[] wmWidths = new int[0];
+    private static int wmTotal = 0;
+    private static long wmAt = 0;
     private static double thAlpha = 0;
     private static LivingEntity thTarget = null;
 
@@ -37,30 +43,39 @@ public class Hud {
         TextRenderer tr = mc.textRenderer;
         int sw = mc.getWindow().getScaledWidth();
 
-        // ---------- Watermark по центру сверху (слева на телефоне закрыто кнопками лаунчера) ----------
-        List<String> parts = new ArrayList<>();
-        if (c.watermark) parts.add("Sder alpha");
-        if (c.fpsCounter) parts.add(fps + " fps");
-        if (c.pingCounter) parts.add(ping(mc) + " ms");
-        if (!parts.isEmpty()) {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < parts.size(); i++) { if (i > 0) sb.append("  |  "); sb.append(parts.get(i)); }
-            String text = sb.toString();
-            int w = tr.getWidth(text) + 14;
+        // ---------- Watermark по центру сверху (строки и ширины кэшируются) ----------
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - wmAt > 500) { wmAt = nowMs; refreshWatermark(mc, tr, c); }
+        if (wmParts.length > 0) {
+            int w = wmTotal + 14;
             int x = (sw - w) / 2, y = 4;
             Ui.rounded(ms, x, y, x + w, y + 15, 7, 0xC8000000);
             int tx = x + 7;
-            for (int i = 0; i < parts.size(); i++) {
-                String s = parts.get(i);
+            for (int i = 0; i < wmParts.length; i++) {
                 int col = (c.watermark && i == 0) ? (0xFF000000 | Ui.ACCENT) : 0xFFE0E0E0;
-                tr.drawWithShadow(ms, s, tx, y + 4, col);
-                tx += tr.getWidth(s);
-                if (i < parts.size() - 1) { tr.drawWithShadow(ms, "  |  ", tx, y + 4, 0xFF707070); tx += tr.getWidth("  |  "); }
+                tr.drawWithShadow(ms, wmParts[i], tx, y + 4, col);
+                tx += wmWidths[i];
+                if (i < wmParts.length - 1) { tr.drawWithShadow(ms, SEP, tx, y + 4, 0xFF707070); tx += sepW; }
             }
         }
 
         if (c.keybindHud) keybinds(ms, mc, tr);
         if (c.targetHud) targetHud(ms, mc, tr);
+    }
+
+    private static void refreshWatermark(MinecraftClient mc, TextRenderer tr, Config c) {
+        List<String> parts = new ArrayList<>();
+        if (c.watermark) parts.add("Sder alpha");
+        if (c.fpsCounter) parts.add(fps + " fps");
+        if (c.pingCounter) parts.add(ping(mc) + " ms");
+        sepW = tr.getWidth(SEP);
+        wmParts = parts.toArray(new String[0]);
+        wmWidths = new int[wmParts.length];
+        wmTotal = 0;
+        for (int i = 0; i < wmParts.length; i++) {
+            wmWidths[i] = tr.getWidth(wmParts[i]);
+            wmTotal += wmWidths[i] + (i < wmParts.length - 1 ? sepW : 0);
+        }
     }
 
     private static int ping(MinecraftClient mc) {
@@ -73,28 +88,36 @@ public class Hud {
     }
 
     // ---------- Список клавиш и состояние функций ----------
+    private static final String[] KB_LABELS = {"Aim Assist", "Trigger Bot", "Attack Aura", "Zoom", "Firework", "Auto Bamboo", "Dance", "Menu"};
+    private static final String[] kbKeys = new String[KB_LABELS.length];
+    private static final int[] kbLabelW = new int[KB_LABELS.length], kbKeyW = new int[KB_LABELS.length];
+    private static int kbW = 0;
+    private static long kbAt = 0;
+
     private static void keybinds(MatrixStack ms, MinecraftClient mc, TextRenderer tr) {
         Config c = Config.I;
-        Object[][] items = {
-                {"Aim Assist", AimAssistMod.toggleKey, c.enabled},
-                {"Trigger Bot", AimAssistMod.triggerKey, c.triggerEnabled},
-                {"Attack Aura", AimAssistMod.auraKey, c.auraEnabled},
-                {"Zoom", AimAssistMod.zoomKey, c.zoomEnabled},
-                {"Firework", AimAssistMod.fireworkKey, c.elytraTarget},
-                {"Auto Bamboo", AimAssistMod.bambooKey, c.bambooEnabled},
-                {"Menu", AimAssistMod.menuKey, true}
-        };
-        int w = 0;
-        for (Object[] it : items) w = Math.max(w, tr.getWidth((String) it[0]) + tr.getWidth(keyName((KeyBinding) it[1])) + 34);
-        int x = 6, y = 40, rowH = 11, h = items.length * rowH + 8;
-        Ui.rounded(ms, x, y, x + w, y + h, 6, 0xA8000000);
-        for (int i = 0; i < items.length; i++) {
+        long now = System.currentTimeMillis();
+        if (now - kbAt > 1000) {
+            kbAt = now;
+            KeyBinding[] keys = {AimAssistMod.toggleKey, AimAssistMod.triggerKey, AimAssistMod.auraKey, AimAssistMod.zoomKey,
+                    AimAssistMod.fireworkKey, AimAssistMod.bambooKey, AimAssistMod.danceKey, AimAssistMod.menuKey};
+            kbW = 0;
+            for (int i = 0; i < KB_LABELS.length; i++) {
+                kbKeys[i] = "[" + keyName(keys[i]) + "]";
+                kbLabelW[i] = tr.getWidth(KB_LABELS[i]);
+                kbKeyW[i] = tr.getWidth(kbKeys[i]);
+                kbW = Math.max(kbW, kbLabelW[i] + kbKeyW[i] + 34);
+            }
+        }
+        boolean[] on = {c.enabled, c.triggerEnabled, c.auraEnabled, c.zoomEnabled, c.elytraTarget,
+                c.bambooEnabled, c.danceEnabled, true};
+        int x = 6, y = 40, rowH = 11, h = KB_LABELS.length * rowH + 8;
+        Ui.rounded(ms, x, y, x + kbW, y + h, 6, 0xA8000000);
+        for (int i = 0; i < KB_LABELS.length; i++) {
             int ry = y + 5 + i * rowH;
-            boolean on = (Boolean) items[i][2];
-            DrawableHelper.fill(ms, x + 6, ry + 2, x + 9, ry + 5, on ? 0xFF50E070 : 0xFF6A6A6A);
-            tr.drawWithShadow(ms, (String) items[i][0], x + 13, ry, on ? 0xFFFFFFFF : 0xFFA0A0A0);
-            String k = "[" + keyName((KeyBinding) items[i][1]) + "]";
-            tr.drawWithShadow(ms, k, x + w - 6 - tr.getWidth(k), ry, 0xFF000000 | Ui.ACCENT);
+            DrawableHelper.fill(ms, x + 6, ry + 2, x + 9, ry + 5, on[i] ? 0xFF50E070 : 0xFF6A6A6A);
+            tr.drawWithShadow(ms, KB_LABELS[i], x + 13, ry, on[i] ? 0xFFFFFFFF : 0xFFA0A0A0);
+            tr.drawWithShadow(ms, kbKeys[i], x + kbW - 6 - kbKeyW[i], ry, 0xFF000000 | Ui.ACCENT);
         }
     }
 

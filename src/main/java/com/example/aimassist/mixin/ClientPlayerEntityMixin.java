@@ -46,6 +46,17 @@ public class ClientPlayerEntityMixin {
         self.prevPitch = aimassist$pitch;
     }
 
+    // ---------- визуал body aim: тело и голова модели смотрят на цель (камера не двигается) ----------
+    @Inject(method = "tick", at = @At("RETURN"), require = 0)
+    private void aimassist$bodyVisual(CallbackInfo ci) {
+        if (!Silent.active) return;
+        net.minecraft.entity.LivingEntity self = (net.minecraft.entity.LivingEntity) (Object) this;
+        self.bodyYaw = Silent.yaw;
+        self.prevBodyYaw = Silent.yaw;
+        self.headYaw = Silent.yaw;
+        self.prevHeadYaw = Silent.yaw;
+    }
+
     // ---------- только пакет движения ----------
     @Inject(method = "sendMovementPackets", at = @At("HEAD"), require = 0)
     private void aimassist$packetHead(CallbackInfo ci) {
