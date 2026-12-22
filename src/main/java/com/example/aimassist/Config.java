@@ -59,6 +59,9 @@ public class Config {
     public boolean espRainbow = false;
     public double espDistance = 64;          // дальность ESP (меньше = быстрее)
     public boolean chinaHat = false;
+    public boolean skeleton = false;
+    public boolean trailHead = true, trailBody = true, trailFeet = true;
+    public int espColor = 2, mobColor = 5, skeletonColor = 1, hatColor = 0, trailColor = 0, hudColor = 10;
     public boolean chatCoords = false;
     public boolean fpsCounter = true;
     public boolean watermark = true;

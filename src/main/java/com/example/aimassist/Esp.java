@@ -14,6 +14,8 @@ import net.minecraft.client.util.Window;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.mob.AbstractSkeletonEntity;
+import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
@@ -58,7 +60,7 @@ public class Esp {
     // ---------------------------------------------------------------- список целей (раз в 2 тика)
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
-        if (!(c.espEnabled || c.chinaHat) || mc.world == null || mc.player == null) {
+        if (!(c.espEnabled || c.chinaHat || c.skeleton) || mc.world == null || mc.player == null) {
             if (!targets.isEmpty()) targets.clear();
             return;
         }
@@ -71,7 +73,7 @@ public class Esp {
             if (mc.player.squaredDistanceTo(e) > maxD) continue;
             boolean pl = e instanceof PlayerEntity;
             boolean self = e == mc.player;
-            boolean wantEsp = c.espEnabled && !self && (pl ? c.espPlayers : c.espMobs);
+            boolean wantEsp = (c.espEnabled || c.skeleton) && !self && (pl ? c.espPlayers : c.espMobs);
             boolean wantHat = c.chinaHat && pl;
             if (wantEsp || wantHat) targets.add((LivingEntity) e);
         }
@@ -85,7 +87,7 @@ public class Esp {
     // ---------------------------------------------------------------- камера кадра
     public static void capture(WorldRenderContext ctx) {
         Config cfg = Config.I;
-        if (!cfg.overlay || !(cfg.espEnabled || cfg.chinaHat || cfg.trail || cfg.xray)) { have = false; return; }
+        if (!cfg.overlay || !(cfg.espEnabled || cfg.chinaHat || cfg.skeleton || cfg.trail || cfg.xray)) { have = false; return; }
         MinecraftClient mc = MinecraftClient.getInstance();
         Camera cam = ctx.camera();
         Vec3d p = cam.getPos();
@@ -125,7 +127,7 @@ public class Esp {
         if (!have) return;
         have = false;
         if (mc.world == null || mc.player == null || mc.options.hudHidden) return;
-        if (!(c.espEnabled || c.chinaHat || c.trail || c.xray)) return;
+        if (!(c.espEnabled || c.chinaHat || c.skeleton || c.trail || c.xray)) return;
 
         Window w = mc.getWindow();
         sw = w.getScaledWidth();
@@ -141,13 +143,14 @@ public class Esp {
         RenderSystem.disableTexture();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
+        if (c.chinaHat) drawHats(mc, c, td);
         RenderSystem.lineWidth(2.0f);
         bb.begin(GL11.GL_LINES, VertexFormats.POSITION_COLOR);
 
         try {
             if (c.xray) drawXray();
-            if (c.trail) drawTrail();
-            if (c.espEnabled || c.chinaHat) drawEntities(mc, c, td);
+            if (c.trail) drawTrail(mc, c, td);
+            if (c.espEnabled || c.skeleton) drawEntities(mc, c, td);
         } catch (Exception ignored) { }
 
         tess.draw();
@@ -168,70 +171,185 @@ public class Esp {
         }
     }
 
-    // ---------------------------------------------------------------- Trail
-    private static void drawTrail() {
+    // ---------------------------------------------------------------- Trail: голова, тело, ноги
+    private static void drawTrail(MinecraftClient mc, Config c, float td) {
         List<Vec3d> pts = Trail.points();
-        float t = Ui.time(3.0);
-        for (int i = 1; i < pts.size(); i++) {
-            Vec3d a = pts.get(i - 1), b = pts.get(i);
-            line3(a.x, a.y, a.z, b.x, b.y, b.z, Ui.hue(t + i * 0.02f));
+        if (pts.isEmpty()) return;
+        double h = mc.player.getHeight();
+        if (c.trailHead) trailLine(mc, c, pts, td, h * 0.9);
+        if (c.trailBody) trailLine(mc, c, pts, td, h * 0.55);
+        if (c.trailFeet) trailLine(mc, c, pts, td, 0.1);
+    }
+
+    private static void trailLine(MinecraftClient mc, Config c, List<Vec3d> pts, float td, double off) {
+        // последний отрезок тянется к плавной позиции игрока в этом кадре
+        double nx = MathHelper.lerp(td, mc.player.lastRenderX, mc.player.getX());
+        double ny = MathHelper.lerp(td, mc.player.lastRenderY, mc.player.getY());
+        double nz = MathHelper.lerp(td, mc.player.lastRenderZ, mc.player.getZ());
+        double px = nx, py = ny, pz = nz;
+        for (int i = pts.size() - 2; i >= 0; i--) {   // самую новую точку пропускаем: она впереди модели
+            Vec3d a = pts.get(i);
+            // от первого лица не рисуем у самой камеры
+            double ddx = a.x - camX, ddz = a.z - camZ;
+            if (thirdPerson || ddx * ddx + ddz * ddz > 1.0)
+                line3(a.x, a.y + off, a.z, px, py + off, pz, Colors.get(c.trailColor, i * 0.02f));
+            px = a.x; py = a.y; pz = a.z;
         }
     }
 
     // ---------------------------------------------------------------- сущности
+    /** Бокс сущности в этом кадре (bx1..bz2). false — позади камеры. */
+    private static boolean entityBox(LivingEntity e, float td) {
+        double dx = MathHelper.lerp(td, e.lastRenderX, e.getX()) - e.getX();
+        double dy = MathHelper.lerp(td, e.lastRenderY, e.getY()) - e.getY();
+        double dz = MathHelper.lerp(td, e.lastRenderZ, e.getZ()) - e.getZ();
+        Box b = e.getBoundingBox();
+        bx1 = b.minX + dx; by1 = b.minY + dy; bz1 = b.minZ + dz;
+        bx2 = b.maxX + dx; by2 = b.maxY + dy; bz2 = b.maxZ + dz;
+        return depth((bx1 + bx2) / 2, (by1 + by2) / 2, (bz1 + bz2) / 2) >= -3.0;
+    }
+
     private static void drawEntities(MinecraftClient mc, Config c, float td) {
-        float t = Ui.time(3.0);
         for (int i = 0; i < targets.size(); i++) {
             LivingEntity e = targets.get(i);
-            if (e.removed || !e.isAlive()) continue;
-            boolean self = e == mc.player;
-            if (self && !thirdPerson) continue;
+            if (e.removed || !e.isAlive() || e == mc.player && !thirdPerson) continue;
             boolean pl = e instanceof PlayerEntity;
+            if (!(pl ? c.espPlayers : c.espMobs) || !entityBox(e, td)) continue;
 
-            double dx = MathHelper.lerp(td, e.lastRenderX, e.getX()) - e.getX();
-            double dy = MathHelper.lerp(td, e.lastRenderY, e.getY()) - e.getY();
-            double dz = MathHelper.lerp(td, e.lastRenderZ, e.getZ()) - e.getZ();
-            Box b = e.getBoundingBox();
-            bx1 = b.minX + dx; by1 = b.minY + dy; bz1 = b.minZ + dz;
-            bx2 = b.maxX + dx; by2 = b.maxY + dy; bz2 = b.maxZ + dz;
-            // быстрый отсев: центр бокса далеко позади камеры
-            if (depth((bx1 + bx2) / 2, (by1 + by2) / 2, (bz1 + bz2) / 2) < -3.0) continue;
+            // скелет: только ближе 32 блоков, чтобы не лагало
+            if (c.skeleton && mc.player.squaredDistanceTo(e) < 32 * 32)
+                skeleton(e, td, Colors.get(c.skeletonColor, i * 0.07f));
 
-            if (c.espEnabled && !self && (pl ? c.espPlayers : c.espMobs)) {
-                int col = c.espRainbow ? Ui.hue(t + i * 0.07f) : (pl ? 0xFF4040 : 0x40FF40);
-                boolean ok;
-                if (c.espMode == 0) {
-                    box3d(col);
-                    ok = bounds(false);
-                } else {
-                    ok = bounds(true);
-                    if (ok) rect2d(col);
-                }
-                if (ok && lCount < MAX_TARGETS) {
-                    lMinX[lCount] = bMinX; lMinY[lCount] = bMinY; lMaxX[lCount] = bMaxX; lMaxY[lCount] = bMaxY;
-                    lHp[lCount] = e.getHealth();
-                    lMax[lCount] = e.getMaxHealth();
-                    lEnt[lCount] = e;
-                    lCount++;
-                }
+            if (!c.espEnabled || e == mc.player) continue;
+            int col = Colors.get(pl ? c.espColor : c.mobColor, i * 0.07f);
+            boolean ok;
+            if (c.espMode == 0) {
+                box3dFacing(col);
+                ok = bounds(false);
+            } else {
+                ok = bounds2d();
+                if (ok) rect2d(col);
             }
-            if (c.chinaHat && pl) hat(t);
+            if (ok && lCount < MAX_TARGETS) {
+                lMinX[lCount] = bMinX; lMinY[lCount] = bMinY; lMaxX[lCount] = bMaxX; lMaxY[lCount] = bMaxY;
+                lHp[lCount] = e.getHealth();
+                lMax[lCount] = e.getMaxHealth();
+                lEnt[lCount] = e;
+                lCount++;
+            }
         }
     }
 
-    private static void hat(float t) {
-        double cx = (bx1 + bx2) / 2.0, cz = (bz1 + bz2) / 2.0;
-        double rimY = by2 + 0.02, apexY = by2 + 0.42, rad = 0.6;
-        int n = 24;
-        double px = 0, pz = 0;
-        for (int i = 0; i <= n; i++) {
-            double a = Math.PI * 2.0 * i / n;
-            double x = cx + rad * Math.cos(a), z = cz + rad * Math.sin(a);
-            int col = Ui.hue(t + i / (float) n);
-            if (i > 0) line3(px, rimY, pz, x, rimY, z, col);
-            if (i % 3 == 0) line3(x, rimY, z, cx, apexY, cz, col);
-            px = x; pz = z;
+    /** 2D-бокс: ширина зависит только от расстояния, поэтому не растёт при повороте. */
+    private static boolean bounds2d() {
+        double cx = (bx1 + bx2) / 2, cz = (bz1 + bz2) / 2;
+        double zc = depth(cx, (by1 + by2) / 2, cz);
+        if (zc < 0.3 || !project(cx, by2 + 0.1, cz)) return false;
+        double topX = sx, topY = sy;
+        if (!project(cx, by1, cz)) return false;
+        double half = (bx2 - bx1) * 0.65 * sh / (2.0 * tanHalf * zc);
+        double mid = (topX + sx) / 2;
+        bMinX = mid - half; bMaxX = mid + half;
+        bMinY = Math.min(topY, sy); bMaxY = Math.max(topY, sy);
+        return true;
+    }
+
+    /** 3D-бокс, повёрнутый к камере: ширина не меняется от угла взгляда. */
+    private static void box3dFacing(int col) {
+        double cx = (bx1 + bx2) / 2, cz = (bz1 + bz2) / 2, half = (bx2 - bx1) / 2;
+        double len = Math.sqrt(rx * rx + rz * rz);
+        double ax = rx / len * half, az = rz / len * half;   // вправо
+        double cxx = -az, czz = ax;                          // вперёд
+        double x0 = cx - ax - cxx, z0 = cz - az - czz, x1 = cx + ax - cxx, z1 = cz + az - czz;
+        double x2 = cx + ax + cxx, z2 = cz + az + czz, x3 = cx - ax + cxx, z3 = cz - az + czz;
+        ring(by1, x0, z0, x1, z1, x2, z2, x3, z3, col);
+        ring(by2, x0, z0, x1, z1, x2, z2, x3, z3, col);
+        line3(x0, by1, z0, x0, by2, z0, col); line3(x1, by1, z1, x1, by2, z1, col);
+        line3(x2, by1, z2, x2, by2, z2, col); line3(x3, by1, z3, x3, by2, z3, col);
+    }
+
+    private static void ring(double y, double x0, double z0, double x1, double z1,
+                             double x2, double z2, double x3, double z3, int col) {
+        line3(x0, y, z0, x1, y, z1, col); line3(x1, y, z1, x2, y, z2, col);
+        line3(x2, y, z2, x3, y, z3, col); line3(x3, y, z3, x0, y, z0, col);
+    }
+
+    // ---------------------------------------------------------------- скелет
+    private static double skX, skY, skZ, skSin, skCos;
+
+    /** Линия в координатах модели: вбок, вверх, вперёд. */
+    private static void bone(double s1, double u1, double f1, double s2, double u2, double f2, int col) {
+        line3(skX + skCos * s1 - skSin * f1, skY + u1, skZ + skSin * s1 + skCos * f1,
+              skX + skCos * s2 - skSin * f2, skY + u2, skZ + skSin * s2 + skCos * f2, col);
+    }
+
+    private static void skeleton(LivingEntity e, float td, int col) {
+        double yaw = Math.toRadians(MathHelper.lerpAngleDegrees(td, e.prevBodyYaw, e.bodyYaw));
+        skSin = Math.sin(yaw); skCos = Math.cos(yaw);
+        skX = (bx1 + bx2) / 2; skY = by1; skZ = (bz1 + bz2) / 2;
+        double h = by2 - by1, w = bx2 - bx1;
+        double amp = Math.min(1.0, MathHelper.lerp(td, e.lastLimbDistance, e.limbDistance));
+        double swing = Math.sin((e.limbAngle - e.limbDistance * (1.0f - td)) * 0.6662) * amp;
+
+        boolean human = e instanceof PlayerEntity || e instanceof ZombieEntity || e instanceof AbstractSkeletonEntity;
+        if (human) {
+            double hip = h * 0.4, neck = h * 0.75, sh2 = w * 0.55, leg = w * 0.2, st = swing * h * 0.22;
+            bone(0, hip, 0, 0, neck, 0, col);                      // позвоночник
+            bone(0, neck, 0, 0, h * 0.95, 0, col);                 // голова
+            bone(-sh2, neck, 0, sh2, neck, 0, col);                // плечи
+            bone(-leg, hip, 0, leg, hip, 0, col);                  // таз
+            bone(-leg, hip, 0, -leg, 0, st, col);                  // ноги
+            bone(leg, hip, 0, leg, 0, -st, col);
+            bone(-sh2, neck, 0, -sh2, h * 0.4, -st * 0.8, col);    // руки
+            bone(sh2, neck, 0, sh2, h * 0.4, st * 0.8, col);
+        } else {
+            // животные и прочие мобы: спина, голова и четыре ноги
+            double back = h * 0.6, len = w * 0.5, side = w * 0.3, st = swing * h * 0.2;
+            bone(0, back, -len, 0, back, len, col);
+            bone(0, back, len, 0, h * 0.9, len * 1.4, col);
+            bone(-side, back, len, side, back, len, col);
+            bone(-side, back, -len, side, back, -len, col);
+            bone(-side, back, len, -side, 0, len + st, col);
+            bone(side, back, len, side, 0, len - st, col);
+            bone(-side, back, -len, -side, 0, -len - st, col);
+            bone(side, back, -len, side, 0, -len + st, col);
         }
+    }
+
+    // ---------------------------------------------------------------- China Hat (сплошная шляпа)
+    private static void drawHats(MinecraftClient mc, Config c, float td) {
+        RenderSystem.disableCull();
+        RenderSystem.shadeModel(GL11.GL_SMOOTH);
+        bb.begin(GL11.GL_QUADS, VertexFormats.POSITION_COLOR);
+        int n = 24;
+        for (int i = 0; i < targets.size(); i++) {
+            LivingEntity e = targets.get(i);
+            if (e.removed || !(e instanceof PlayerEntity) || e == mc.player && !thirdPerson || !entityBox(e, td)) continue;
+            double cx = (bx1 + bx2) / 2, cz = (bz1 + bz2) / 2;
+            double rimY = by2 - 0.04, apexY = by2 + 0.32, rad = 0.62;
+            if (depth(cx, apexY, cz) < 1.0) continue;
+            for (int k = 0; k < n; k++) {
+                double a1 = Math.PI * 2 * k / n, a2 = Math.PI * 2 * (k + 1) / n;
+                int c1 = Colors.get(c.hatColor, k / (float) n), c2 = Colors.get(c.hatColor, (k + 1) / (float) n);
+                if (!project(cx, apexY, cz)) continue;
+                double tx = sx, ty = sy;
+                if (!project(cx + rad * Math.cos(a1), rimY, cz + rad * Math.sin(a1))) continue;
+                double x1 = sx, y1 = sy;
+                if (!project(cx + rad * Math.cos(a2), rimY, cz + rad * Math.sin(a2))) continue;
+                vert(tx, ty, c1, 0.85f);
+                vert(x1, y1, c1, 0.55f);
+                vert(sx, sy, c2, 0.55f);
+                vert(sx, sy, c2, 0.55f);
+            }
+        }
+        Tessellator.getInstance().draw();
+        RenderSystem.shadeModel(GL11.GL_FLAT);
+        RenderSystem.enableCull();
+    }
+
+    private static void vert(double x, double y, int col, float a) {
+        bb.vertex(mat, (float) x, (float) y, 0.0f)
+          .color(((col >> 16) & 255) / 255.0f, ((col >> 8) & 255) / 255.0f, (col & 255) / 255.0f, a).next();
     }
 
     // углы текущего бокса по индексу 0..7

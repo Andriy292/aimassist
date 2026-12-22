@@ -286,9 +286,14 @@ public class SderMenu extends Screen {
                 tg("Mobs", () -> Config.I.espMobs, v -> Config.I.espMobs = v),
                 tg("HP bar", () -> Config.I.espHp, v -> Config.I.espHp = v),
                 tg("Nick", () -> Config.I.espName, v -> Config.I.espName = v),
-                tg("Rainbow", () -> Config.I.espRainbow, v -> Config.I.espRainbow = v),
+                cy("Player color", Colors.NAMES, () -> Config.I.espColor, v -> Config.I.espColor = v),
+                cy("Mob color", Colors.NAMES, () -> Config.I.mobColor, v -> Config.I.mobColor = v),
                 sl("Distance", 16, 128, 0, () -> Config.I.espDistance, v -> Config.I.espDistance = v)));
-        visual.add(mod("China Hat", () -> Config.I.chinaHat, v -> Config.I.chinaHat = v));
+        visual.add(mod("ESP Skeleton", () -> Config.I.skeleton, v -> Config.I.skeleton = v,
+                cy("Color", Colors.NAMES, () -> Config.I.skeletonColor, v -> Config.I.skeletonColor = v),
+                new TextRow(() -> "Players/Mobs: switches in ESP Box")));
+        visual.add(mod("China Hat", () -> Config.I.chinaHat, v -> Config.I.chinaHat = v,
+                cy("Color", Colors.NAMES, () -> Config.I.hatColor, v -> Config.I.hatColor = v)));
         visual.add(mod("Target HUD", () -> Config.I.targetHud, v -> Config.I.targetHud = v));
         visual.add(mod("Hit Sound", () -> Config.I.hitSound, v -> Config.I.hitSound = v,
                 cy("Sound", Feedback.SOUNDS, () -> Config.I.hitSoundType, v -> Config.I.hitSoundType = v),
@@ -302,7 +307,8 @@ public class SderMenu extends Screen {
         visual.add(mod("Chat Coords", () -> Config.I.chatCoords, v -> Config.I.chatCoords = v));
         visual.add(mod("Zoom (Z)", () -> Config.I.zoomEnabled, v -> Config.I.zoomEnabled = v,
                 sl("Factor", 1.5, 10, 1, () -> Config.I.zoomFactor, v -> Config.I.zoomFactor = v)));
-        visual.add(mod("Watermark", () -> Config.I.watermark, v -> Config.I.watermark = v));
+        visual.add(mod("Watermark", () -> Config.I.watermark, v -> Config.I.watermark = v,
+                cy("HUD color", Colors.NAMES, () -> Config.I.hudColor, v -> Config.I.hudColor = v)));
         visual.add(mod("FPS Counter", () -> Config.I.fpsCounter, v -> Config.I.fpsCounter = v));
         visual.add(mod("Ping Counter", () -> Config.I.pingCounter, v -> Config.I.pingCounter = v));
         visual.add(mod("Keybind List", () -> Config.I.keybindHud, v -> Config.I.keybindHud = v));
@@ -323,7 +329,11 @@ public class SderMenu extends Screen {
         oreFilter.rows.addAll(oreRows);
         world.add(oreFilter);
         world.add(mod("Trail", () -> Config.I.trail, v -> Config.I.trail = v,
-                sl("Length", 10, 100, 0, () -> Config.I.trailLength, v -> Config.I.trailLength = v)));
+                sl("Length", 10, 100, 0, () -> Config.I.trailLength, v -> Config.I.trailLength = v),
+                cy("Color", Colors.NAMES, () -> Config.I.trailColor, v -> Config.I.trailColor = v),
+                tg("Head", () -> Config.I.trailHead, v -> Config.I.trailHead = v),
+                tg("Body", () -> Config.I.trailBody, v -> Config.I.trailBody = v),
+                tg("Feet", () -> Config.I.trailFeet, v -> Config.I.trailFeet = v)));
         world.add(mod("Fog Color", () -> Config.I.fogEnabled, v -> Config.I.fogEnabled = v,
                 sl("Red", 0, 255, 0, () -> Config.I.fogR, v -> Config.I.fogR = v),
                 sl("Green", 0, 255, 0, () -> Config.I.fogG, v -> Config.I.fogG = v),

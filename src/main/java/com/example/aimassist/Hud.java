@@ -52,7 +52,7 @@ public class Hud {
             Ui.rounded(ms, x, y, x + w, y + 15, 7, 0xC8000000);
             int tx = x + 7;
             for (int i = 0; i < wmParts.length; i++) {
-                int col = (c.watermark && i == 0) ? (0xFF000000 | Ui.ACCENT) : 0xFFE0E0E0;
+                int col = (c.watermark && i == 0) ? (0xFF000000 | Colors.hud()) : 0xFFE0E0E0;
                 tr.drawWithShadow(ms, wmParts[i], tx, y + 4, col);
                 tx += wmWidths[i];
                 if (i < wmParts.length - 1) { tr.drawWithShadow(ms, SEP, tx, y + 4, 0xFF707070); tx += sepW; }
@@ -117,7 +117,7 @@ public class Hud {
             int ry = y + 5 + i * rowH;
             DrawableHelper.fill(ms, x + 6, ry + 2, x + 9, ry + 5, on[i] ? 0xFF50E070 : 0xFF6A6A6A);
             tr.drawWithShadow(ms, KB_LABELS[i], x + 13, ry, on[i] ? 0xFFFFFFFF : 0xFFA0A0A0);
-            tr.drawWithShadow(ms, kbKeys[i], x + kbW - 6 - kbKeyW[i], ry, 0xFF000000 | Ui.ACCENT);
+            tr.drawWithShadow(ms, kbKeys[i], x + kbW - 6 - kbKeyW[i], ry, 0xFF000000 | Colors.hud());
         }
     }
 
