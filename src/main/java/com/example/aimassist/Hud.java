@@ -22,11 +22,7 @@ import java.util.List;
 public class Hud {
     private static int frames, fps;
     private static long lastSec = System.nanoTime();
-    private static final String SEP = "  |  ";
-    private static int sepW = 0;
-    private static String[] wmParts = new String[0];
-    private static int[] wmWidths = new int[0];
-    private static int wmTotal = 0;
+    private static String[] wmTop = new String[0], wmBottom = new String[0];
     private static long wmAt = 0;
     private static double thAlpha = 0;
     private static LivingEntity thTarget = null;
@@ -43,38 +39,45 @@ public class Hud {
         TextRenderer tr = mc.textRenderer;
         int sw = mc.getWindow().getScaledWidth();
 
-        // ---------- Watermark по центру сверху (строки и ширины кэшируются) ----------
+        // ---------- Watermark: плашки по центру сверху ----------
         long nowMs = System.currentTimeMillis();
-        if (nowMs - wmAt > 500) { wmAt = nowMs; refreshWatermark(mc, tr, c); }
-        if (wmParts.length > 0) {
-            int w = wmTotal + 14;
-            int x = (sw - w) / 2, y = 4;
-            Ui.rounded(ms, x, y, x + w, y + 15, 7, 0xC8000000);
-            int tx = x + 7;
-            for (int i = 0; i < wmParts.length; i++) {
-                int col = (c.watermark && i == 0) ? (0xFF000000 | Colors.hud()) : 0xFFE0E0E0;
-                tr.drawWithShadow(ms, wmParts[i], tx, y + 4, col);
-                tx += wmWidths[i];
-                if (i < wmParts.length - 1) { tr.drawWithShadow(ms, SEP, tx, y + 4, 0xFF707070); tx += sepW; }
-            }
-        }
+        if (nowMs - wmAt > 250) { wmAt = nowMs; refreshWatermark(mc, c); }
+        pills(ms, tr, wmTop, sw, 3);
+        pills(ms, tr, wmBottom, sw, 20);
 
         if (c.keybindHud) keybinds(ms, mc, tr);
         if (c.targetHud) targetHud(ms, mc, tr);
     }
 
-    private static void refreshWatermark(MinecraftClient mc, TextRenderer tr, Config c) {
-        List<String> parts = new ArrayList<>();
-        if (c.watermark) parts.add("Sder alpha");
-        if (c.fpsCounter) parts.add(fps + " fps");
-        if (c.pingCounter) parts.add(ping(mc) + " ms");
-        sepW = tr.getWidth(SEP);
-        wmParts = parts.toArray(new String[0]);
-        wmWidths = new int[wmParts.length];
-        wmTotal = 0;
-        for (int i = 0; i < wmParts.length; i++) {
-            wmWidths[i] = tr.getWidth(wmParts[i]);
-            wmTotal += wmWidths[i] + (i < wmParts.length - 1 ? sepW : 0);
+    private static void refreshWatermark(MinecraftClient mc, Config c) {
+        List<String> top = new ArrayList<>(), bottom = new ArrayList<>();
+        if (c.watermark) {
+            top.add("Sder alpha");
+            top.add(mc.getSession().getUsername());
+        }
+        if (c.fpsCounter) top.add(fps + " Fps");
+        if (c.pingCounter) top.add(ping(mc) + " Ping");
+        if (c.watermark) {
+            bottom.add((int) Math.floor(mc.player.getX()) + " " + (int) Math.floor(mc.player.getY())
+                    + " " + (int) Math.floor(mc.player.getZ()));
+            double dx = mc.player.getX() - mc.player.prevX, dz = mc.player.getZ() - mc.player.prevZ;
+            bottom.add(String.format("%.1f Bps", Math.sqrt(dx * dx + dz * dz) * 20));
+        }
+        wmTop = top.toArray(new String[0]);
+        wmBottom = bottom.toArray(new String[0]);
+    }
+
+    private static void pills(MatrixStack ms, TextRenderer tr, String[] parts, int sw, int y) {
+        if (parts.length == 0) return;
+        int total = -3;
+        for (String p : parts) total += tr.getWidth(p) + 18 + 3;
+        int x = (sw - total) / 2;
+        for (int i = 0; i < parts.length; i++) {
+            int w = tr.getWidth(parts[i]) + 18;
+            Ui.rounded(ms, x, y, x + w, y + 15, 5, 0xD00E0B12);
+            Ui.rounded(ms, x + 5, y + 5, x + 10, y + 10, 2, 0xFF000000 | Colors.hud());
+            tr.drawWithShadow(ms, parts[i], x + 13, y + 4, 0xFFF0F0F0);
+            x += w + 3;
         }
     }
 

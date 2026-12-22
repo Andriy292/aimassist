@@ -59,6 +59,17 @@ public class SderMenu extends Screen {
         textRenderer.draw(ms, s, x, y, col(255, rgb));
     }
 
+    private void fit(MatrixStack ms, String str, int x, int y, int maxW, int rgb) {
+        int w = textRenderer.getWidth(str);
+        if (w <= maxW || w == 0) { txt(ms, str, x, y, rgb); return; }
+        float k = Math.max(0.4f, maxW / (float) w);
+        ms.push();
+        ms.translate(x, y + 4 * (1 - k), 0);
+        ms.scale(k, k, 1f);
+        txt(ms, str, 0, 0, rgb);
+        ms.pop();
+    }
+
     // ------------------------------------------------------------------ строки
     private abstract class Row {
         int h = 18, x, y, w;
@@ -84,7 +95,7 @@ public class SderMenu extends Screen {
             if (anim < 0) anim = on ? 1 : 0;
             anim += ((on ? 1 : 0) - anim) * 0.3;
             Ui.rounded(ms, x, y, x + w, y + h - 2, 4, col(hover(mx, my) ? 0xFF : 0xE6, hover(mx, my) ? 0x242424 : 0x1A1A1A));
-            txt(ms, label, x + 6, y + 4, rgb);
+            fit(ms, label, x + 4, y + 4, w - 36, rgb);
             int tx = x + w - 30, ty = y + 4;
             Ui.rounded(ms, tx, ty, tx + 22, ty + 8, 4, col(255, Ui.mix(0x3A3A3A, Ui.ACCENT, anim)));
             int kx = tx + 1 + (int) Math.round(anim * 14);
@@ -111,9 +122,9 @@ public class SderMenu extends Screen {
             Ui.rounded(ms, x, y, x + w, y + h - 2, 4, col(0xE6, 0x1A1A1A));
             int fw = (int) (w * ratio);
             if (fw > 4) Ui.rounded(ms, x, y, x + fw, y + h - 2, 4, col(0xB0, Ui.ACCENT));
-            txt(ms, label, x + 6, y + 4, 0xFFFFFF);
             String s = String.format("%." + dec + "f", v);
-            txt(ms, s, x + w - 6 - textRenderer.getWidth(s), y + 4, 0xFFFFFF);
+            fit(ms, label, x + 4, y + 4, w - 14 - textRenderer.getWidth(s), 0xFFFFFF);
+            txt(ms, s, x + w - 4 - textRenderer.getWidth(s), y + 4, 0xFFFFFF);
         }
 
         void update(int mx) {
@@ -138,9 +149,10 @@ public class SderMenu extends Screen {
 
         @Override void draw(MatrixStack ms, int mx, int my) {
             Ui.rounded(ms, x, y, x + w, y + h - 2, 4, col(hover(mx, my) ? 0xFF : 0xE6, hover(mx, my) ? 0x242424 : 0x1A1A1A));
-            txt(ms, label, x + 6, y + 4, 0xE0E0E0);
             String s = values[Math.max(0, Math.min(values.length - 1, get.get()))];
-            txt(ms, s, x + w - 6 - textRenderer.getWidth(s), y + 4, Ui.ACCENT);
+            int vw = Math.min(textRenderer.getWidth(s), w / 2);
+            fit(ms, label, x + 4, y + 4, w - vw - 12, 0xE0E0E0);
+            fit(ms, s, x + w - 4 - vw, y + 4, vw, Ui.ACCENT);
         }
 
         @Override boolean press(int mx, int my, int btn) {
@@ -158,7 +170,7 @@ public class SderMenu extends Screen {
 
         @Override void draw(MatrixStack ms, int mx, int my) {
             Ui.rounded(ms, x, y, x + w, y + h - 2, 4, col(0xFF, Ui.mix(0x1A1A1A, Ui.ACCENT, hover(mx, my) ? 0.7 : 0.45)));
-            txt(ms, label, x + (w - textRenderer.getWidth(label)) / 2, y + 4, 0xFFFFFF);
+            fit(ms, label, x + Math.max(3, (w - textRenderer.getWidth(label)) / 2), y + 4, w - 6, 0xFFFFFF);
         }
 
         @Override boolean press(int mx, int my, int btn) { action.run(); return true; }
@@ -169,7 +181,7 @@ public class SderMenu extends Screen {
 
         TextRow(Supplier<String> text) { this.text = text; h = 14; }
 
-        @Override void draw(MatrixStack ms, int mx, int my) { txt(ms, text.get(), x + 4, y + 2, 0x8A8A8A); }
+        @Override void draw(MatrixStack ms, int mx, int my) { fit(ms, text.get(), x + 2, y + 2, w - 4, 0x8A8A8A); }
     }
 
     private class Module {
@@ -188,27 +200,18 @@ public class SderMenu extends Screen {
 
     private class Header extends Row {
         final Module m;
-        double anim = -1;
 
-        Header(Module m) { this.m = m; h = 20; }
+        Header(Module m) { this.m = m; h = 18; }
 
         @Override void draw(MatrixStack ms, int mx, int my) {
-            Ui.rounded(ms, x, y, x + w, y + h - 2, 5, col(0xFF, hover(mx, my) ? 0x2E2E2E : 0x262626));
-            txt(ms, m.expanded ? "v" : ">", x + 6, y + 5, 0x8A8A8A);
-            txt(ms, m.name, x + 18, y + 5, 0xFFFFFF);
-            if (m.get != null) {
-                boolean on = m.get.get();
-                if (anim < 0) anim = on ? 1 : 0;
-                anim += ((on ? 1 : 0) - anim) * 0.3;
-                int tx = x + w - 30, ty = y + 5;
-                Ui.rounded(ms, tx, ty, tx + 22, ty + 8, 4, col(255, Ui.mix(0x3A3A3A, Ui.ACCENT, anim)));
-                int kx = tx + 1 + (int) Math.round(anim * 14);
-                Ui.rounded(ms, kx, ty + 1, kx + 6, ty + 7, 3, col(255, 0xFFFFFF));
-            }
+            boolean on = m.get != null && m.get.get();
+            Ui.rounded(ms, x, y, x + w, y + h - 2, 5, col(0xE0, on ? Ui.mix(0x1C1620, Ui.ACCENT, 0.35) : 0x1C1820));
+            fit(ms, m.name, x + 5, y + 4, w - 24, on ? Ui.mix(0xFFFFFF, Ui.ACCENT, 0.4) : 0xC8C8C8);
+            if (!m.rows.isEmpty()) txt(ms, m.expanded ? "v" : ">", x + w - 10, y + 4, 0xA0A0A0);
         }
 
         @Override boolean press(int mx, int my, int btn) {
-            if (m.get != null && mx >= x + w - 36) {
+            if (m.get != null && (m.rows.isEmpty() || btn == 0 && mx < x + w - 22)) {
                 m.set.accept(!m.get.get());
             } else {
                 m.expanded = !m.expanded;
@@ -418,154 +421,118 @@ public class SderMenu extends Screen {
         return t;
     }
 
-    // ------------------------------------------------------------------ рендер
+    // ------------------------------------------------------------------ рендер: 5 колонок
+    private static final int COLW = 100, GAP = 5, HEAD = 22;
+    private static final double[] colScroll = new double[5], colTarget = new double[5];
+    private float ui = 1f;              // масштаб, чтобы всё влезало на телефоне
+    private int top, panelH, left;
+
     @Override
     public void render(MatrixStack ms, int mx, int my, float delta) {
-        long now = System.currentTimeMillis();
-        double p = Math.min(1.0, (now - openedAt) / 260.0);
+        double p = Math.min(1.0, (System.currentTimeMillis() - openedAt) / 220.0);
         p = 1.0 - Math.pow(1.0 - p, 3.0);
         panelAlpha = Math.max(0.03, p);
-        float scale = (float) (0.92 + 0.08 * p);
         fade = 1.0;
 
-        pw = Math.min(width - 12, 440);
-        ph = Math.min(height - 12, 250);
-        px = (width - pw) / 2;
-        py = (height - ph) / 2;
+        int total = 5 * COLW + 4 * GAP;
+        ui = Math.min(1f, (width - 8) / (float) total);
+        int vw = (int) (width / ui), vh = (int) (height / ui);
+        panelH = Math.min(vh - 30, 260);
+        left = (vw - total) / 2;
+        top = (vh - panelH) / 2;
+        int smx = (int) (mx / ui), smy = (int) (my / ui);
 
         ms.push();
-        ms.translate(width / 2.0, height / 2.0, 0.0);
-        ms.scale(scale, scale, 1.0f);
-        ms.translate(-width / 2.0, -height / 2.0, 0.0);
-
-        // чёрная скруглённая панель с тонкой рамкой (экран не затемняем)
-        Ui.rounded(ms, px - 1, py - 1, px + pw + 1, py + ph + 1, 11, col(0x40, 0xFFFFFF));
-        Ui.rounded(ms, px, py, px + pw, py + ph, 10, col(0xF4, 0x050505));
-
-        txt(ms, "Sder", px + 12, py + 10, Ui.ACCENT);
-        txt(ms, "alpha", px + 12 + textRenderer.getWidth("Sder "), py + 10, 0x9A9A9A);
-
-        // вкладки слева, активная плавно "переезжает"
-        int tx = px + 10, ty = py + 28, tabH = 24, gap = 4;
-        double targetY = ty + tabIndex * (tabH + gap);
-        if (indY < 0) indY = targetY;
-        indY += (targetY - indY) * 0.28;
-        for (int i = 0; i < TAB_NAMES.length; i++) {
-            int by = ty + i * (tabH + gap);
-            boolean over = mx >= tx && mx < tx + tabW && my >= by && my < by + tabH;
-            Ui.rounded(ms, tx, by, tx + tabW, by + tabH, 6, col(0xE0, over ? 0x262626 : 0x141414));
-        }
-        Ui.rounded(ms, tx, (float) indY, tx + tabW, (float) indY + tabH, 6, col(0xFF, Ui.ACCENT));
-        for (int i = 0; i < TAB_NAMES.length; i++) {
-            int by = ty + i * (tabH + gap);
-            String s = TAB_NAMES[i];
-            txt(ms, s, tx + (tabW - textRenderer.getWidth(s)) / 2, by + 8, i == tabIndex ? 0xFFFFFF : 0xB0B0B0);
-        }
-
-        // содержимое; при смене вкладки плавно выезжает и проявляется
-        cx = px + 10 + tabW + 12;
-        cy = py + 28;
-        cw = pw - tabW - 42;
-        ch = ph - 38;
-        double sw = Math.min(1.0, (now - tabSwitchAt) / 220.0);
-        sw = 1.0 - Math.pow(1.0 - sw, 3.0);
-        int slide = (int) ((1.0 - sw) * 18);
-
-        List<Module> mods = tabs.get(tabIndex);
-        List<Row> flat = new ArrayList<>();
-        for (Module m : mods) {
-            flat.add(m.header);
-            if (m.expanded) flat.addAll(m.rows);
-        }
-        int cur = 0;
-        for (Row r : flat) {
-            boolean indent = !(r instanceof Header);
-            r.x = cx + (indent ? 8 : 0) + slide;
-            r.w = cw - (indent ? 8 : 0);
-            r.y = cy + cur - (int) scroll;
-            cur += r.h + 2;
-        }
-        double maxScroll = Math.max(0, cur - ch);
-        scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
-        scroll += (scrollTarget - scroll) * 0.3;
-
-        fade = Math.max(0.05, sw);
+        ms.scale(ui, ui, 1f);
+        ms.translate(0, (1.0 - p) * 14, 0);
         visible.clear();
-        for (Row r : flat) {
-            if (r.y >= cy && r.y + r.h <= cy + ch) {
-                r.draw(ms, mx, my);
-                visible.add(r);
+        for (int c = 0; c < 5; c++) {
+            int x = left + c * (COLW + GAP);
+            Ui.rounded(ms, x, top, x + COLW, top + panelH, 8, col(0xD8, 0x0E0B12));
+            txt(ms, TAB_NAMES[c], x + 7, top + 7, 0xFFFFFF);
+            Ui.rounded(ms, x + COLW - 14, top + 7, x + COLW - 7, top + 14, 3, col(0xFF, Ui.ACCENT));
+
+            int areaY = top + HEAD, areaH = panelH - HEAD - 4;
+            List<Row> flat = new ArrayList<>();
+            for (Module m : tabs.get(c)) {
+                flat.add(m.header);
+                if (m.expanded) flat.addAll(m.rows);
             }
-        }
-        fade = 1.0;
-        if (maxScroll > 0) {
-            int barH = Math.max(12, (int) (ch * (ch / (double) cur)));
-            int barY = cy + (int) ((ch - barH) * (scroll / maxScroll));
-            Ui.rounded(ms, cx + cw + 4, barY, cx + cw + 6, barY + barH, 1, col(0xC0, Ui.ACCENT));
+            int total_h = 0;
+            for (Row r : flat) total_h += r.h + 1;
+            double max = Math.max(0, total_h - areaH);
+            colTarget[c] = Math.max(0, Math.min(max, colTarget[c]));
+            colScroll[c] += (colTarget[c] - colScroll[c]) * 0.35;
+
+            int cur = 0;
+            for (Row r : flat) {
+                boolean indent = !(r instanceof Header);
+                r.x = x + (indent ? 7 : 4);
+                r.w = COLW - (indent ? 11 : 8);
+                r.y = areaY + cur - (int) colScroll[c];
+                cur += r.h + 1;
+                if (r.y >= areaY && r.y + r.h <= areaY + areaH) {
+                    r.draw(ms, smx, smy);
+                    visible.add(r);
+                }
+            }
         }
         ms.pop();
     }
 
     // ------------------------------------------------------------------ ввод
     private Row pressRow = null;
-    private int pressBtn = 0;
+    private int pressBtn = 0, dragCol = -1;
     private double pressX, pressY;
     private boolean moved = false;
 
+    private int columnAt(double x) {
+        int c = (int) Math.floor((x - left) / (COLW + GAP));
+        return c >= 0 && c < 5 ? c : -1;
+    }
+
     @Override
     public boolean mouseClicked(double mxD, double myD, int btn) {
-        int mx = (int) mxD, my = (int) myD;
-        int tx = px + 10, ty = py + 28, tabH = 24, gap = 4;
-        for (int i = 0; i < TAB_NAMES.length; i++) {
-            int by = ty + i * (tabH + gap);
-            if (mx >= tx && mx < tx + tabW && my >= by && my < by + tabH) {
-                if (tabIndex != i) {
-                    tabIndex = i;
-                    scroll = 0;
-                    scrollTarget = 0;
-                    tabSwitchAt = System.currentTimeMillis();
-                }
-                return true;
-            }
-        }
+        double x = mxD / ui, y = myD / ui;
         pressRow = null;
         dragScroll = false;
-        if (mx >= cx && mx < cx + cw + 8 && my >= cy && my < cy + ch) {
-            for (Row r : visible) {
-                if (r.hit(mx, my)) { pressRow = r; break; }
-            }
-            pressBtn = btn;
-            pressX = mxD;
-            pressY = myD;
-            moved = false;
-            dragScroll = true; // палец вниз по списку = прокрутка, нажатие срабатывает только при отпускании без сдвига
+        dragCol = columnAt(x);
+        if (dragCol < 0 || y < top || y > top + panelH) return true;
+        for (Row r : visible) {
+            if (r.hit((int) x, (int) y)) { pressRow = r; break; }
         }
+        pressBtn = btn;
+        pressX = x;
+        pressY = y;
+        moved = false;
+        dragScroll = true; // нажатие срабатывает только при отпускании без сдвига
         return true;
     }
 
     @Override
-    public boolean mouseDragged(double mx, double my, int btn, double dx, double dy) {
-        if (dragging != null) { dragging.update((int) mx); return true; }
+    public boolean mouseDragged(double mxD, double myD, int btn, double dx, double dy) {
+        double x = mxD / ui, y = myD / ui;
+        if (dragging != null) { dragging.update((int) x); return true; }
         if (!dragScroll) return true;
-        double tdx = mx - pressX, tdy = my - pressY;
-        // горизонтальный сдвиг по слайдеру = перетаскивание слайдера
+        double tdx = x - pressX, tdy = y - pressY;
         if (!moved && pressRow instanceof SliderRow && Math.abs(tdx) > 3 && Math.abs(tdx) > Math.abs(tdy)) {
             dragging = (SliderRow) pressRow;
             pressRow = null;
-            dragging.update((int) mx);
+            dragging.update((int) x);
             return true;
         }
         if (Math.abs(tdy) > 4) { moved = true; pressRow = null; }
-        if (moved) scrollTarget -= dy;
+        if (moved) colTarget[dragCol] -= dy / ui;
         return true;
     }
 
     @Override
-    public boolean mouseReleased(double mx, double my, int btn) {
-        if (dragging == null && pressRow != null && !moved && pressRow.hit((int) mx, (int) my)) {
+    public boolean mouseReleased(double mxD, double myD, int btn) {
+        int x = (int) (mxD / ui), y = (int) (myD / ui);
+        if (dragging == null && pressRow != null && !moved && pressRow.hit(x, y)) {
             Row r = pressRow;
-            if (r instanceof SliderRow) ((SliderRow) r).update((int) mx);
-            else r.press((int) mx, (int) my, pressBtn);
+            if (r instanceof SliderRow) ((SliderRow) r).update(x);
+            else r.press(x, y, pressBtn);
         }
         dragging = null;
         pressRow = null;
@@ -575,7 +542,8 @@ public class SderMenu extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double amount) {
-        scrollTarget -= amount * 24.0;
+        int c = columnAt(mx / ui);
+        if (c >= 0) colTarget[c] -= amount * 24.0;
         return true;
     }
 

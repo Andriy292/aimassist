@@ -11,7 +11,7 @@ import org.lwjgl.opengl.GL11;
 
 /** Помощники для рисования: гладкие скруглённые прямоугольники, цвета. */
 public class Ui {
-    public static final int ACCENT = 0x8E5CFF;
+    public static final int ACCENT = 0xF06ACD;
 
     private static final float[] CX = new float[4], CY = new float[4], PX = new float[40], PY = new float[40];
     private static final double[] START = {270, 180, 90, 0};
