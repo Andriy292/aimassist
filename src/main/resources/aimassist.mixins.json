@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_8",
   "client": [
     "ChatHudMixin",
+    "MinecraftClientMixin",
     "ClientPlayerEntityMixin",
     "EntityMixin",
     "EntityRenderDispatcherMixin",
