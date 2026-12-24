@@ -2,7 +2,7 @@ package com.example.aimassist;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.LiteralText;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -23,7 +23,7 @@ public class ChatCoords {
             PlayerEntity best = null;
             int bestIdx = Integer.MAX_VALUE, bestLen = 0;
             for (PlayerEntity p : mc.world.getPlayers()) {
-                String name = p.getGameProfile().getName();
+                String name = p.getGameProfile().name();
                 int idx = indexOfWord(s, name);
                 if (idx < 0) continue;
                 if (idx < bestIdx || (idx == bestIdx && name.length() > bestLen)) {
@@ -39,18 +39,18 @@ public class ChatCoords {
             final String coord = " [" + best.getBlockPos().getX() + ", "
                     + best.getBlockPos().getY() + ", " + best.getBlockPos().getZ() + "]";
 
-            final LiteralText out = new LiteralText("");
+            final MutableText out = Text.empty();
             final int[] pos = {0};
             message.visit((style, str) -> {
                 int start = pos[0], end = start + str.length();
                 if (cut > start && cut < end) {
                     int k = cut - start;
-                    out.append(new LiteralText(str.substring(0, k)).setStyle(style));
-                    out.append(new LiteralText(coord).formatted(Formatting.GRAY));
-                    out.append(new LiteralText(str.substring(k)).setStyle(style));
+                    out.append(Text.literal(str.substring(0, k)).setStyle(style));
+                    out.append(Text.literal(coord).formatted(Formatting.GRAY));
+                    out.append(Text.literal(str.substring(k)).setStyle(style));
                 } else {
-                    out.append(new LiteralText(str).setStyle(style));
-                    if (cut == end) out.append(new LiteralText(coord).formatted(Formatting.GRAY));
+                    out.append(Text.literal(str).setStyle(style));
+                    if (cut == end) out.append(Text.literal(coord).formatted(Formatting.GRAY));
                 }
                 pos[0] = end;
                 return Optional.empty();

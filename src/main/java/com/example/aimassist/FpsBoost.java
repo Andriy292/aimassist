@@ -1,20 +1,18 @@
 package com.example.aimassist;
 
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.AoMode;
 import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.GraphicsMode;
-import net.minecraft.client.option.ParticlesMode;
+import net.minecraft.client.option.GraphicsPreset;
+import net.minecraft.particle.ParticlesMode;
 
 /** FPS Boost: переключает тяжёлые настройки графики и возвращает их обратно при выключении. */
 public class FpsBoost {
     private static boolean applied = false;
-    private static GraphicsMode gm;
+    private static GraphicsPreset gp;
     private static ParticlesMode pm;
     private static CloudRenderMode cr;
-    private static AoMode ao;
-    private static boolean shadows;
+    private static boolean ao, shadows;
     private static int blend, view;
 
     public static void tick(MinecraftClient mc) {
@@ -25,16 +23,21 @@ public class FpsBoost {
 
     private static void apply(MinecraftClient mc) {
         GameOptions o = mc.options;
-        gm = o.graphicsMode; pm = o.particles; cr = o.cloudRenderMode; ao = o.ao;
-        shadows = o.entityShadows; blend = o.biomeBlendRadius; view = o.viewDistance;
+        gp = o.getPreset().getValue();
+        pm = o.getParticles().getValue();
+        cr = o.getCloudRenderMode().getValue();
+        ao = o.getAo().getValue();
+        shadows = o.getEntityShadows().getValue();
+        blend = o.getBiomeBlendRadius().getValue();
+        view = o.getViewDistance().getValue();
 
-        o.graphicsMode = GraphicsMode.FAST;
-        o.particles = ParticlesMode.MINIMAL;
-        o.cloudRenderMode = CloudRenderMode.OFF;
-        o.ao = AoMode.OFF;
-        o.entityShadows = false;
-        o.biomeBlendRadius = 0;
-        o.viewDistance = Math.min(o.viewDistance, 8);
+        o.getPreset().setValue(GraphicsPreset.FAST);
+        o.getParticles().setValue(ParticlesMode.MINIMAL);
+        o.getCloudRenderMode().setValue(CloudRenderMode.OFF);
+        o.getAo().setValue(false);
+        o.getEntityShadows().setValue(false);
+        o.getBiomeBlendRadius().setValue(0);
+        o.getViewDistance().setValue(Math.min(view, 8));
         applied = true;
         if (mc.worldRenderer != null && mc.world != null) mc.worldRenderer.reload();
     }
@@ -42,8 +45,13 @@ public class FpsBoost {
     public static void restore(MinecraftClient mc, boolean reload) {
         if (!applied || mc.options == null) return;
         GameOptions o = mc.options;
-        o.graphicsMode = gm; o.particles = pm; o.cloudRenderMode = cr; o.ao = ao;
-        o.entityShadows = shadows; o.biomeBlendRadius = blend; o.viewDistance = view;
+        o.getPreset().setValue(gp);
+        o.getParticles().setValue(pm);
+        o.getCloudRenderMode().setValue(cr);
+        o.getAo().setValue(ao);
+        o.getEntityShadows().setValue(shadows);
+        o.getBiomeBlendRadius().setValue(blend);
+        o.getViewDistance().setValue(view);
         applied = false;
         if (reload && mc.worldRenderer != null && mc.world != null) mc.worldRenderer.reload();
     }

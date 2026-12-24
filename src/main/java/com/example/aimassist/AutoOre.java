@@ -6,23 +6,20 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.PickaxeItem;
-import net.minecraft.text.LiteralText;
+import net.minecraft.item.Items;
+import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.HashSet;
 import java.util.Set;
 
-/**
- * Auto Ore: находит выбранную руду рядом, берёт нужную кирку из хотбара, поворачивается к руде,
- * копает и идёт к ней. Если подходящей кирки нет — ничего не делает и пишет, что нужно.
- */
+/** Auto Ore: находит выбранную руду рядом, берёт нужную кирку, копает и идёт к ней. */
 public class AutoOre {
     public static final String[] NAMES = {"Coal", "Iron", "Gold", "Redstone", "Lapis",
             "Diamond", "Emerald", "Quartz", "Nether Gold", "Ancient Debris"};
 
-    // Какой уровень кирки нужен: 0 = любая, 1 = каменная+, 2 = железная+, 3 = алмазная+
     private static final int[] NEED = {0, 1, 2, 2, 1, 2, 2, 0, 0, 3};
     private static final String[] NEED_NAME = {"любая кирка", "каменная кирка или лучше",
             "железная кирка или лучше", "алмазная кирка или лучше"};
@@ -45,27 +42,27 @@ public class AutoOre {
         return Math.max(0, Math.min(NEED.length - 1, Config.I.oreType));
     }
 
-    /** Ищет в хотбаре подходящую кирку. Возвращает слот или -1. */
     private static int findPickaxe(ClientPlayerEntity p, int need) {
-        int cur = p.inventory.selectedSlot;
-        if (levelOf(p.inventory.getStack(cur)) >= need) return cur; // уже в руке
+        int cur = p.getInventory().getSelectedSlot();
+        if (levelOf(p.getInventory().getStack(cur)) >= need) return cur;
         int best = -1, bestLevel = 99;
         for (int i = 0; i < 9; i++) {
-            int lv = levelOf(p.inventory.getStack(i));
+            int lv = levelOf(p.getInventory().getStack(i));
             if (lv >= need && lv < bestLevel) { best = i; bestLevel = lv; }
         }
         return best;
     }
 
-    /** Уровень кирки (золотая = как деревянная), -1 если это не кирка. */
     private static int levelOf(ItemStack s) {
-        if (s == null || s.isEmpty()) return -1;
+        if (s == null || s.isEmpty() || !s.isIn(ItemTags.PICKAXES)) return -1;
         Item it = s.getItem();
-        if (!(it instanceof PickaxeItem)) return -1;
-        return ((PickaxeItem) it).getMaterial().getMiningLevel();
+        if (it == Items.NETHERITE_PICKAXE) return 4;
+        if (it == Items.DIAMOND_PICKAXE) return 3;
+        if (it == Items.IRON_PICKAXE) return 2;
+        if (it == Items.STONE_PICKAXE || it == Items.COPPER_PICKAXE) return 1;
+        return 0;
     }
 
-    /** Раз в тик: поиск цели, поворот, копание, ходьба. */
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity p = mc.player;
@@ -78,18 +75,17 @@ public class AutoOre {
             Debug.ore = "need: " + NEED_NAME[NEED[i]] + " (in hotbar)";
             if (--warnCooldown <= 0) {
                 warnCooldown = 60;
-                p.sendMessage(new LiteralText("Auto Ore (" + NAMES[i] + "): нужна " + NEED_NAME[NEED[i]]
+                p.sendMessage(Text.literal("Auto Ore (" + NAMES[i] + "): нужна " + NEED_NAME[NEED[i]]
                         + " в хотбаре"), true);
             }
             release(mc);
             return;
         }
-        if (p.inventory.selectedSlot != slot) p.inventory.selectedSlot = slot;
+        if (p.getInventory().getSelectedSlot() != slot) p.getInventory().setSelectedSlot(slot);
 
         Block want = blocks()[i];
         active = true;
 
-        // подобрать выпавшую руду
         if (collect > 0) {
             collect--;
             double dx = broken.getX() + 0.5 - p.getX(), dz = broken.getZ() + 0.5 - p.getZ();
@@ -115,7 +111,7 @@ public class AutoOre {
         Debug.ore = NAMES[i] + " at " + target.getX() + " " + target.getY() + " " + target.getZ();
 
         Vec3d center = Vec3d.ofCenter(target);
-        if (p.getCameraPosVec(1.0f).distanceTo(center) <= 3.6) {   // достаём: копаем
+        if (p.getCameraPosVec(1.0f).distanceTo(center) <= 3.6) {
             boolean ok = Walk.look(p, center.x, center.y, center.z) < 20;
             Walk.keys(mc, false, false, ok);
             if (++stuck > 200) giveUp(mc);
@@ -123,7 +119,7 @@ public class AutoOre {
         }
         if (path == null) { path = new Path(p.getBlockPos(), target); node = 0; stuck = 0; }
         if (path.result == null) { Walk.keys(mc, false, false, false); path.step(mc); return; }
-        if (node >= path.result.size()) {       // конец участка: строим следующий
+        if (node >= path.result.size()) {
             if (path.result.isEmpty() || ++fails > 12) giveUp(mc); else path = null;
             return;
         }
@@ -153,13 +149,13 @@ public class AutoOre {
     }
 
     private static void selectTool(MinecraftClient mc, ClientPlayerEntity p, BlockPos b) {
-        int best = p.inventory.selectedSlot;
-        float speed = p.inventory.getStack(best).getMiningSpeedMultiplier(mc.world.getBlockState(b));
+        int best = p.getInventory().getSelectedSlot();
+        float speed = p.getInventory().getStack(best).getMiningSpeedMultiplier(mc.world.getBlockState(b));
         for (int i = 0; i < 9; i++) {
-            float v = p.inventory.getStack(i).getMiningSpeedMultiplier(mc.world.getBlockState(b));
+            float v = p.getInventory().getStack(i).getMiningSpeedMultiplier(mc.world.getBlockState(b));
             if (v > speed) { speed = v; best = i; }
         }
-        p.inventory.selectedSlot = best;
+        p.getInventory().setSelectedSlot(best);
     }
 
     private static void giveUp(MinecraftClient mc) {
@@ -170,7 +166,6 @@ public class AutoOre {
         Walk.keys(mc, false, false, false);
     }
 
-    // сканирование 4 чанка во все стороны, понемногу каждый тик
     private static int sx = Integer.MIN_VALUE;
     private static BlockPos sBest, sOrigin;
     private static double sBestD;
@@ -187,7 +182,7 @@ public class AutoOre {
         for (int k = 0; k < 4 && sx <= r; k++, sx++) {
             for (int dy = -32; dy <= 32; dy++) {
                 int y = sOrigin.getY() + dy;
-                if (y < 1 || y > 255) continue;
+                if (y < mc.world.getBottomY() || y >= mc.world.getTopYInclusive()) continue;
                 for (int dz = -r; dz <= r; dz++) {
                     m.set(sOrigin.getX() + sx, y, sOrigin.getZ() + dz);
                     if (mc.world.getBlockState(m).getBlock() != want || skip.contains(m)) continue;

@@ -2,22 +2,21 @@ package com.example.aimassist;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 
 /** Общие действия ботов: повернуться, идти, копать, отпустить кнопки. */
 public class Walk {
-    /** Поворачивает к точке, возвращает оставшуюся ошибку по горизонтали в градусах. */
     public static float look(ClientPlayerEntity p, double x, double y, double z) {
         float[] a = AimAssist.angles(p.getCameraPosVec(1.0f), x, y, z);
         AimAssist.step(p, a[0], a[1], 0.45);
-        return Math.abs(MathHelper.wrapDegrees(a[0] - p.yaw));
+        return Math.abs(MathHelper.wrapDegrees(a[0] - p.getYaw()));
     }
 
     public static void keys(MinecraftClient mc, boolean forward, boolean jump, boolean attack) {
-        mc.options.keyForward.setPressed(forward);
-        mc.options.keyJump.setPressed(jump);
-        mc.options.keyAttack.setPressed(attack);
+        mc.options.forwardKey.setPressed(forward);
+        mc.options.jumpKey.setPressed(jump);
+        mc.options.attackKey.setPressed(attack);
     }
 
     public static void toward(MinecraftClient mc, Vec3d t) {

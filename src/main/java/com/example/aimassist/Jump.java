@@ -11,14 +11,14 @@ public class Jump {
     public static void request(int t) { ticks = Math.max(ticks, t); }
 
     public static void apply(MinecraftClient mc) {
-        KeyBinding k = mc.options.keyJump;
+        KeyBinding k = mc.options.jumpKey;
         if (ticks > 0) {
             ticks--;
             weJump = true;
             k.setPressed(true);
         } else if (weJump) {
             weJump = false;
-            k.setPressed(Sneak.physical(mc, k)); // вернуть то, что реально держит игрок
+            k.setPressed(Sneak.physical(mc, k));
         }
     }
 }

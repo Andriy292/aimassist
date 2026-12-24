@@ -30,7 +30,6 @@ public class Feedback {
     private static boolean deathHandled = false;
     private static final Random RND = new Random();
 
-    // история здоровья игроков рядом: id -> список {время мс, hp}
     private static final Map<Integer, ArrayList<float[]>> HIST = new HashMap<>();
     private static int sampleTick = 0;
 
@@ -38,7 +37,7 @@ public class Feedback {
         if (++sampleTick < 20) return;
         sampleTick = 0;
         for (net.minecraft.entity.player.PlayerEntity e : mc.world.getPlayers()) {
-            ArrayList<float[]> l = HIST.computeIfAbsent(e.getEntityId(), k -> new ArrayList<>());
+            ArrayList<float[]> l = HIST.computeIfAbsent(e.getId(), k -> new ArrayList<>());
             l.add(new float[]{(float) ((now / 1000L) % 1000000L), e.getHealth()});
             while (l.size() > 90) l.remove(0);
         }
@@ -49,9 +48,8 @@ public class Feedback {
         }
     }
 
-    /** HP цели примерно минуту назад, либо -1, если истории ещё нет. */
     public static float hpAgo(Entity e, long nowMs) {
-        ArrayList<float[]> l = HIST.get(e.getEntityId());
+        ArrayList<float[]> l = HIST.get(e.getId());
         if (l == null || l.isEmpty()) return -1;
         float nowS = (float) ((nowMs / 1000L) % 1000000L);
         float[] best = null;
@@ -68,10 +66,9 @@ public class Feedback {
         ClientPlayerEntity p = mc.player;
         if (p == null || mc.world == null) { tracked = null; return; }
         long now = System.currentTimeMillis();
-        if (mc.options.keyAttack.isPressed()) lastAttackMs = now;
+        if (mc.options.attackKey.isPressed()) lastAttackMs = now;
         sample(mc, now);
 
-        // кого сейчас бьём / на кого смотрим
         Entity cand = null;
         if (mc.crosshairTarget instanceof EntityHitResult) cand = ((EntityHitResult) mc.crosshairTarget).getEntity();
         if (cand == null) cand = AimAssist.target();
@@ -85,13 +82,11 @@ public class Feedback {
         }
         if (tracked == null) return;
 
-        // звук удара: у цели упало здоровье, пока мы били
         float hp = tracked.getHealth();
         if (c.hitSound && hp < lastHp - 0.01f && now - lastAttackMs < 600) playHit(p, c);
         lastHp = hp;
 
-        // эффект убийства
-        if (!deathHandled && (tracked.isDead() || tracked.removed)) {
+        if (!deathHandled && (tracked.isDead() || tracked.isRemoved())) {
             deathHandled = true;
             if (c.killEffect && now - trackedMs < 6000) spawnKill(mc, tracked, c.killEffectType);
         }
@@ -105,7 +100,7 @@ public class Feedback {
             case 2: s = SoundEvents.ENTITY_ARROW_HIT_PLAYER; break;
             case 3: s = SoundEvents.BLOCK_ANVIL_LAND; break;
             case 4: s = SoundEvents.ENTITY_PLAYER_ATTACK_CRIT; break;
-            case 5: s = SoundEvents.BLOCK_NOTE_BLOCK_PLING; break;
+            case 5: s = SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(); break;
             default: s = SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP; break;
         }
         p.playSound(s, (float) c.hitVolume, 1.0f);
@@ -128,12 +123,15 @@ public class Feedback {
                 case 2: fx = ParticleTypes.FLAME; break;
                 case 3: fx = ParticleTypes.END_ROD; break;
                 case 4: fx = ParticleTypes.HEART; break;
-                default: // распад на частицы цвета «пепла»/огня
+                default:
                     float k = RND.nextFloat();
-                    fx = new DustParticleEffect(0.9f * k + 0.1f, 0.2f * k, 0.1f, 1.3f);
+                    int r = (int) ((0.9f * k + 0.1f) * 255);
+                    int g = (int) ((0.2f * k) * 255);
+                    int bl = (int) (0.1f * 255);
+                    fx = new DustParticleEffect((r << 16) | (g << 8) | bl, 1.3f);
                     break;
             }
-            mc.world.addParticle(fx, x, y, z, vx, vy, vz);
+            mc.world.addParticleClient(fx, x, y, z, vx, vy, vz);
         }
     }
 }

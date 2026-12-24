@@ -1,17 +1,11 @@
 package com.example.aimassist;
 
 import com.example.aimassist.mixin.GameRendererAccessor;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawableHelper;
-import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.Window;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
@@ -21,18 +15,16 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Matrix4f;
 import net.minecraft.util.math.Vec3d;
-import org.lwjgl.opengl.GL11;
+import org.joml.Matrix3x2fStack;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
 /**
- * Визуалы рисуются на экране: берём камеру и FOV этого же кадра и сами проецируем точки.
- * Оптимизировано под телефон: список целей обновляется раз в 2 тика (ближайшие, не больше 60),
- * в самой отрисовке нет выделения памяти (нет мусора для GC), поэтому нет подвисаний.
+ * Визуалы рисуются поверх мира через DrawContext: берём камеру и FOV этого же кадра и сами проецируем точки.
+ * Работает нативно с GuiRenderState в 1.21.11 (без устаревших OpenGL-вызовов и шейдеров).
  */
 public class Esp {
     private static final double NEAR = 0.05;
@@ -42,8 +34,7 @@ public class Esp {
     private static double camX, camY, camZ, fov;
     private static double fx, fy, fz, rx, ry, rz, ux, uy, uz;
     private static double tanHalf, aspect, sw, sh;
-    private static BufferBuilder bb;
-    private static Matrix4f mat;
+    private static DrawContext drawCtx;
 
     private static double sx, sy;                              // результат project()
     private static double bx1, by1, bz1, bx2, by2, bz2;        // текущий бокс
@@ -53,7 +44,7 @@ public class Esp {
     private static final ArrayList<ItemEntity> itemTargets = new ArrayList<>();
     private static int refresh = 0;
 
-    // пул подписей (HP-полоска + ник)
+    // пул подписей (HP-полоска + ник / предмет)
     private static final double[] lMinX = new double[MAX_TARGETS], lMinY = new double[MAX_TARGETS],
             lMaxX = new double[MAX_TARGETS], lMaxY = new double[MAX_TARGETS];
     private static final float[] lHp = new float[MAX_TARGETS], lMax = new float[MAX_TARGETS];
@@ -75,7 +66,7 @@ public class Esp {
         double maxD = c.espDistance * c.espDistance;
         for (Entity e : mc.world.getEntities()) {
             if (mc.player.squaredDistanceTo(e) > maxD) continue;
-            if (c.espItems && e instanceof ItemEntity && !e.removed) {
+            if (c.espItems && e instanceof ItemEntity && !e.isRemoved()) {
                 itemTargets.add((ItemEntity) e);
                 continue;
             }
@@ -99,12 +90,17 @@ public class Esp {
     }
 
     // ---------------------------------------------------------------- камера кадра
-    public static void capture(WorldRenderContext ctx) {
+    public static void capture() {
         Config cfg = Config.I;
-        if (!cfg.overlay || !(cfg.espEnabled || cfg.espItems || cfg.chinaHat || cfg.skeleton || cfg.trail || cfg.xray)) { have = false; return; }
+        if (!cfg.overlay || !(cfg.espEnabled || cfg.espItems || cfg.chinaHat || cfg.skeleton || cfg.trail || cfg.xray)) {
+            have = false;
+            return;
+        }
         MinecraftClient mc = MinecraftClient.getInstance();
-        Camera cam = ctx.camera();
-        Vec3d p = cam.getPos();
+        if (mc.gameRenderer == null || mc.world == null || mc.player == null) { have = false; return; }
+        Camera cam = mc.gameRenderer.getCamera();
+        float td = mc.getRenderTickCounter().getTickProgress(true);
+        Vec3d p = cam.getCameraPos();
         camX = p.x; camY = p.y; camZ = p.z;
         thirdPerson = cam.isThirdPerson();
 
@@ -114,7 +110,7 @@ public class Esp {
         rx = -cosY;        ry = 0;     rz = -sinY;
         ux = -sinY * sinP; uy = cosP;  uz = cosY * sinP;
 
-        fov = ((GameRendererAccessor) mc.gameRenderer).invokeGetFov(cam, ctx.tickDelta(), true);
+        fov = ((GameRendererAccessor) mc.gameRenderer).invokeGetFov(cam, td, true);
         have = true;
     }
 
@@ -135,7 +131,7 @@ public class Esp {
     }
 
     // ---------------------------------------------------------------- кадр
-    public static void hud(MatrixStack ms, float td) {
+    public static void hud(DrawContext ctx, float td) {
         Config c = Config.I;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (!have) return;
@@ -149,30 +145,19 @@ public class Esp {
         aspect = sw / sh;
         tanHalf = Math.tan(Math.toRadians(fov) / 2.0);
 
-        mat = ms.peek().getModel();
-        Tessellator tess = Tessellator.getInstance();
-        bb = tess.getBuffer();
+        drawCtx = ctx;
         lCount = 0;
 
-        RenderSystem.disableTexture();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        if (c.chinaHat) drawHats(mc, c, td);
-        RenderSystem.lineWidth(2.0f);
-        bb.begin(GL11.GL_LINES, VertexFormats.POSITION_COLOR);
-
         try {
+            if (c.chinaHat) drawHats(mc, c, td);
             if (c.xray) drawXray();
             if (c.trail) drawTrail(mc, c, td);
             if (c.espEnabled || c.skeleton) drawEntities(mc, c, td);
             if (c.espItems) drawItems(mc, c, td);
         } catch (Exception ignored) { }
 
-        tess.draw();
-        RenderSystem.lineWidth(1.0f);
-        RenderSystem.enableTexture();
-
-        drawLabels(ms, mc, c);
+        drawCtx = null;
+        drawLabels(ctx, mc, c);
     }
 
     // ---------------------------------------------------------------- X-Ray
@@ -197,14 +182,12 @@ public class Esp {
     }
 
     private static void trailLine(MinecraftClient mc, Config c, List<Vec3d> pts, float td, double off) {
-        // последний отрезок тянется к плавной позиции игрока в этом кадре
         double nx = MathHelper.lerp(td, mc.player.lastRenderX, mc.player.getX());
         double ny = MathHelper.lerp(td, mc.player.lastRenderY, mc.player.getY());
         double nz = MathHelper.lerp(td, mc.player.lastRenderZ, mc.player.getZ());
         double px = nx, py = ny, pz = nz;
-        for (int i = pts.size() - 2; i >= 0; i--) {   // самую новую точку пропускаем: она впереди модели
+        for (int i = pts.size() - 2; i >= 0; i--) {
             Vec3d a = pts.get(i);
-            // от первого лица не рисуем у самой камеры
             double ddx = a.x - camX, ddz = a.z - camZ;
             if (thirdPerson || ddx * ddx + ddz * ddz > 1.0)
                 line3(a.x, a.y + off, a.z, px, py + off, pz, Colors.get(c.trailColor, i * 0.02f));
@@ -213,7 +196,6 @@ public class Esp {
     }
 
     // ---------------------------------------------------------------- сущности
-    /** Бокс сущности в этом кадре (bx1..bz2). false — позади камеры. */
     private static boolean entityBox(Entity e, float td) {
         double dx = MathHelper.lerp(td, e.lastRenderX, e.getX()) - e.getX();
         double dy = MathHelper.lerp(td, e.lastRenderY, e.getY()) - e.getY();
@@ -227,11 +209,10 @@ public class Esp {
     private static void drawEntities(MinecraftClient mc, Config c, float td) {
         for (int i = 0; i < targets.size(); i++) {
             LivingEntity e = targets.get(i);
-            if (e.removed || !e.isAlive() || e == mc.player && !thirdPerson) continue;
+            if (e.isRemoved() || !e.isAlive() || e == mc.player && !thirdPerson) continue;
             boolean pl = e instanceof PlayerEntity;
             if (!(pl ? c.espPlayers : c.espMobs) || !entityBox(e, td)) continue;
 
-            // скелет: только ближе 32 блоков, чтобы не лагало
             if (c.skeleton && mc.player.squaredDistanceTo(e) < 32 * 32)
                 skeleton(e, td, Colors.get(c.skeletonColor, i * 0.07f));
 
@@ -258,7 +239,7 @@ public class Esp {
     private static void drawItems(MinecraftClient mc, Config c, float td) {
         for (int i = 0; i < itemTargets.size(); i++) {
             ItemEntity item = itemTargets.get(i);
-            if (item.removed || !entityBox(item, td)) continue;
+            if (item.isRemoved() || !entityBox(item, td)) continue;
             int col = Colors.get(c.itemColor, i * 0.07f);
             boolean ok;
             if (c.espMode == 0) {
@@ -278,7 +259,6 @@ public class Esp {
         }
     }
 
-    /** 2D-бокс: ширина зависит только от расстояния, поэтому не растёт при повороте. */
     private static boolean bounds2d() {
         double cx = (bx1 + bx2) / 2, cz = (bz1 + bz2) / 2;
         double zc = depth(cx, (by1 + by2) / 2, cz);
@@ -292,12 +272,11 @@ public class Esp {
         return true;
     }
 
-    /** 3D-бокс, повёрнутый к камере: ширина не меняется от угла взгляда. */
     private static void box3dFacing(int col) {
         double cx = (bx1 + bx2) / 2, cz = (bz1 + bz2) / 2, half = (bx2 - bx1) / 2;
         double len = Math.sqrt(rx * rx + rz * rz);
-        double ax = rx / len * half, az = rz / len * half;   // вправо
-        double cxx = -az, czz = ax;                          // вперёд
+        double ax = rx / len * half, az = rz / len * half;
+        double cxx = -az, czz = ax;
         double x0 = cx - ax - cxx, z0 = cz - az - czz, x1 = cx + ax - cxx, z1 = cz + az - czz;
         double x2 = cx + ax + cxx, z2 = cz + az + czz, x3 = cx - ax + cxx, z3 = cz - az + czz;
         ring(by1, x0, z0, x1, z1, x2, z2, x3, z3, col);
@@ -315,33 +294,31 @@ public class Esp {
     // ---------------------------------------------------------------- скелет
     private static double skX, skY, skZ, skSin, skCos;
 
-    /** Линия в координатах модели: вбок, вверх, вперёд. */
     private static void bone(double s1, double u1, double f1, double s2, double u2, double f2, int col) {
         line3(skX + skCos * s1 - skSin * f1, skY + u1, skZ + skSin * s1 + skCos * f1,
               skX + skCos * s2 - skSin * f2, skY + u2, skZ + skSin * s2 + skCos * f2, col);
     }
 
     private static void skeleton(LivingEntity e, float td, int col) {
-        double yaw = Math.toRadians(MathHelper.lerpAngleDegrees(td, e.prevBodyYaw, e.bodyYaw));
+        double yaw = Math.toRadians(MathHelper.lerpAngleDegrees(td, e.lastBodyYaw, e.bodyYaw));
         skSin = Math.sin(yaw); skCos = Math.cos(yaw);
         skX = (bx1 + bx2) / 2; skY = by1; skZ = (bz1 + bz2) / 2;
         double h = by2 - by1, w = bx2 - bx1;
-        double amp = Math.min(1.0, MathHelper.lerp(td, e.lastLimbDistance, e.limbDistance));
-        double swing = Math.sin((e.limbAngle - e.limbDistance * (1.0f - td)) * 0.6662) * amp;
+        double amp = Math.min(1.0, e.limbAnimator.getAmplitude(td));
+        double swing = Math.sin(e.limbAnimator.getAnimationProgress(td) * 0.6662) * amp;
 
         boolean human = e instanceof PlayerEntity || e instanceof ZombieEntity || e instanceof AbstractSkeletonEntity;
         if (human) {
             double hip = h * 0.4, neck = h * 0.75, sh2 = w * 0.55, leg = w * 0.2, st = swing * h * 0.22;
-            bone(0, hip, 0, 0, neck, 0, col);                      // позвоночник
-            bone(0, neck, 0, 0, h * 0.95, 0, col);                 // голова
-            bone(-sh2, neck, 0, sh2, neck, 0, col);                // плечи
-            bone(-leg, hip, 0, leg, hip, 0, col);                  // таз
-            bone(-leg, hip, 0, -leg, 0, st, col);                  // ноги
+            bone(0, hip, 0, 0, neck, 0, col);
+            bone(0, neck, 0, 0, h * 0.95, 0, col);
+            bone(-sh2, neck, 0, sh2, neck, 0, col);
+            bone(-leg, hip, 0, leg, hip, 0, col);
+            bone(-leg, hip, 0, -leg, 0, st, col);
             bone(leg, hip, 0, leg, 0, -st, col);
-            bone(-sh2, neck, 0, -sh2, h * 0.4, -st * 0.8, col);    // руки
+            bone(-sh2, neck, 0, -sh2, h * 0.4, -st * 0.8, col);
             bone(sh2, neck, 0, sh2, h * 0.4, st * 0.8, col);
         } else {
-            // животные и прочие мобы: спина, голова и четыре ноги
             double back = h * 0.6, len = w * 0.5, side = w * 0.3, st = swing * h * 0.2;
             bone(0, back, -len, 0, back, len, col);
             bone(0, back, len, 0, h * 0.9, len * 1.4, col);
@@ -354,43 +331,26 @@ public class Esp {
         }
     }
 
-    // ---------------------------------------------------------------- China Hat (сплошная шляпа)
+    // ---------------------------------------------------------------- China Hat (конус из рёбер и кольца)
     private static void drawHats(MinecraftClient mc, Config c, float td) {
-        RenderSystem.disableCull();
-        RenderSystem.shadeModel(GL11.GL_SMOOTH);
-        bb.begin(GL11.GL_QUADS, VertexFormats.POSITION_COLOR);
         int n = 24;
         for (int i = 0; i < targets.size(); i++) {
             LivingEntity e = targets.get(i);
-            if (e.removed || !(e instanceof PlayerEntity) || e == mc.player && !thirdPerson || !entityBox(e, td)) continue;
+            if (e.isRemoved() || !(e instanceof PlayerEntity) || e == mc.player && !thirdPerson || !entityBox(e, td)) continue;
             double cx = (bx1 + bx2) / 2, cz = (bz1 + bz2) / 2;
             double rimY = by2 - 0.04, apexY = by2 + 0.32, rad = 0.62;
             if (depth(cx, apexY, cz) < 1.0) continue;
             for (int k = 0; k < n; k++) {
                 double a1 = Math.PI * 2 * k / n, a2 = Math.PI * 2 * (k + 1) / n;
-                int c1 = Colors.get(c.hatColor, k / (float) n), c2 = Colors.get(c.hatColor, (k + 1) / (float) n);
-                if (!project(cx, apexY, cz)) continue;
-                double tx = sx, ty = sy;
-                if (!project(cx + rad * Math.cos(a1), rimY, cz + rad * Math.sin(a1))) continue;
-                double x1 = sx, y1 = sy;
-                if (!project(cx + rad * Math.cos(a2), rimY, cz + rad * Math.sin(a2))) continue;
-                vert(tx, ty, c1, 0.85f);
-                vert(x1, y1, c1, 0.55f);
-                vert(sx, sy, c2, 0.55f);
-                vert(sx, sy, c2, 0.55f);
+                int c1 = Colors.get(c.hatColor, k / (float) n);
+                double x1 = cx + rad * Math.cos(a1), z1 = cz + rad * Math.sin(a1);
+                double x2 = cx + rad * Math.cos(a2), z2 = cz + rad * Math.sin(a2);
+                line3(x1, rimY, z1, x2, rimY, z2, c1);
+                line3(cx, apexY, cz, x1, rimY, z1, c1);
             }
         }
-        Tessellator.getInstance().draw();
-        RenderSystem.shadeModel(GL11.GL_FLAT);
-        RenderSystem.enableCull();
     }
 
-    private static void vert(double x, double y, int col, float a) {
-        bb.vertex(mat, (float) x, (float) y, 0.0f)
-          .color(((col >> 16) & 255) / 255.0f, ((col >> 8) & 255) / 255.0f, (col & 255) / 255.0f, a).next();
-    }
-
-    // углы текущего бокса по индексу 0..7
     private static double cX(int i) { return (i & 1) == 0 ? bx1 : bx2; }
     private static double cY(int i) { return (i & 2) == 0 ? by1 : by2; }
     private static double cZ(int i) { return (i & 4) == 0 ? bz1 : bz2; }
@@ -405,7 +365,6 @@ public class Esp {
         }
     }
 
-    /** Границы бокса на экране (bMinX..bMaxY). requireAll — все углы должны быть перед камерой. */
     private static boolean bounds(boolean requireAll) {
         double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
         int seen = 0;
@@ -432,7 +391,6 @@ public class Esp {
         line2(bMinX, bMaxY, bMinX, bMinY, col);
     }
 
-    /** 3D-линия с обрезкой по ближней плоскости. */
     private static void line3(double ax, double ay, double az, double bx, double by, double bz, int col) {
         double za = depth(ax, ay, az), zb = depth(bx, by, bz);
         if (za < NEAR && zb < NEAR) return;
@@ -450,13 +408,35 @@ public class Esp {
     }
 
     private static void line2(double x1, double y1, double x2, double y2, int col) {
-        float r = ((col >> 16) & 255) / 255.0f, g = ((col >> 8) & 255) / 255.0f, b = (col & 255) / 255.0f;
-        bb.vertex(mat, (float) x1, (float) y1, 0.0f).color(r, g, b, 1.0f).next();
-        bb.vertex(mat, (float) x2, (float) y2, 0.0f).color(r, g, b, 1.0f).next();
+        if (drawCtx == null) return;
+        int argb = 0xFF000000 | (col & 0xFFFFFF);
+        double dx = x2 - x1, dy = y2 - y1;
+        double len = Math.hypot(dx, dy);
+        if (len < 0.25) return;
+        if (Math.abs(dy) < 0.5) {
+            int ix1 = (int) Math.round(Math.min(x1, x2));
+            int ix2 = (int) Math.round(Math.max(x1, x2));
+            int iy = (int) Math.round((y1 + y2) * 0.5);
+            drawCtx.fill(ix1, iy, ix2, iy + 1, argb);
+            return;
+        }
+        if (Math.abs(dx) < 0.5) {
+            int ix = (int) Math.round((x1 + x2) * 0.5);
+            int iy1 = (int) Math.round(Math.min(y1, y2));
+            int iy2 = (int) Math.round(Math.max(y1, y2));
+            drawCtx.fill(ix, iy1, ix + 1, iy2, argb);
+            return;
+        }
+        Matrix3x2fStack m = drawCtx.getMatrices();
+        m.pushMatrix();
+        m.translate((float) x1, (float) y1);
+        m.rotate((float) Math.atan2(dy, dx));
+        drawCtx.fill(0, 0, Math.max(1, (int) Math.round(len)), 1, argb);
+        m.popMatrix();
     }
 
-    // ---------------------------------------------------------------- HP слева от бокса + ник
-    private static void drawLabels(MatrixStack ms, MinecraftClient mc, Config c) {
+    // ---------------------------------------------------------------- HP слева от бокса + ник / предмет
+    private static void drawLabels(DrawContext ctx, MinecraftClient mc, Config c) {
         TextRenderer tr = mc.textRenderer;
         for (int i = 0; i < lCount; i++) {
             int minX = (int) lMinX[i], maxX = (int) lMaxX[i], minY = (int) lMinY[i], maxY = (int) lMaxY[i];
@@ -464,21 +444,21 @@ public class Esp {
                 double ratio = Math.max(0, Math.min(1, lHp[i] / lMax[i]));
                 int h = Math.max(4, maxY - minY);
                 int x2 = minX - 3, x1 = x2 - 2;
-                DrawableHelper.fill(ms, x1 - 1, minY - 1, x2 + 1, minY + h + 1, 0xB0000000);
+                ctx.fill(x1 - 1, minY - 1, x2 + 1, minY + h + 1, 0xB0000000);
                 int fillH = (int) (h * ratio);
-                DrawableHelper.fill(ms, x1, minY + h - fillH, x2, minY + h, 0xFF000000 | Ui.mix(0xFF3030, 0x30FF30, ratio));
+                ctx.fill(x1, minY + h - fillH, x2, minY + h, 0xFF000000 | Ui.mix(0xFF3030, 0x30FF30, ratio));
             }
             if (lEnt[i] instanceof ItemEntity) {
                 if (c.itemEspName) {
                     ItemStack stack = ((ItemEntity) lEnt[i]).getStack();
                     String s = stack.getName().getString() + (stack.getCount() > 1 ? " x" + stack.getCount() : "");
                     int w = tr.getWidth(s);
-                    tr.drawWithShadow(ms, s, (float) ((minX + maxX) / 2.0 - w / 2.0), (float) (minY - 10), 0xFFFFFF);
+                    ctx.drawTextWithShadow(tr, s, (int) ((minX + maxX) / 2.0 - w / 2.0), minY - 10, 0xFFFFFFFF);
                 }
             } else if (c.espName && lEnt[i] != null) {
                 String s = lEnt[i].getName().getString() + " " + (int) Math.ceil(lHp[i]);
                 int w = tr.getWidth(s);
-                tr.drawWithShadow(ms, s, (float) ((minX + maxX) / 2.0 - w / 2.0), (float) (minY - 10), 0xFFFFFF);
+                ctx.drawTextWithShadow(tr, s, (int) ((minX + maxX) / 2.0 - w / 2.0), minY - 10, 0xFFFFFFFF);
             }
         }
     }

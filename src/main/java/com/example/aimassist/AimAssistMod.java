@@ -4,8 +4,8 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.MinecraftClient;
@@ -14,13 +14,15 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.text.LiteralText;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class AimAssistMod implements ClientModInitializer {
+    public static final KeyBinding.Category CATEGORY = KeyBinding.Category.create(Identifier.of("aimassist", "main"));
     public static KeyBinding toggleKey, menuKey, triggerKey, auraKey, zoomKey, fireworkKey, bambooKey, danceKey;
 
     @Override
@@ -36,7 +38,6 @@ public class AimAssistMod implements ClientModInitializer {
         menuKey = reg("key.aimassist.menu", GLFW.GLFW_KEY_RIGHT_SHIFT);
         Zoom.key = zoomKey;
 
-        // Всё, что работает по тикам. Каждый модуль запускается отдельно (Modules.run): ошибка в одном не ломает остальные.
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             Modules.run("Keys", () -> handleKeys(mc));
             Silent.tickStart();
@@ -65,22 +66,23 @@ public class AimAssistMod implements ClientModInitializer {
             Modules.run("ESP-targets", () -> Esp.tick(mc));
         });
 
-        // Покадровые вещи: камера кадра для оверлея, плавная наводка, zoom, HUD
-        WorldRenderEvents.LAST.register(ctx -> Modules.run("ESP-capture", () -> Esp.capture(ctx)));
-        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("Zoom", () -> Zoom.frame(MinecraftClient.getInstance())));
-        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("ESP", () -> { if (Config.I.overlay) Esp.hud(ms, td); }));
-        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("AimFrame", () -> AimAssist.frame(MinecraftClient.getInstance(), td)));
-        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("HUD", () -> { if (Config.I.overlay) Hud.hud(ms, td); }));
-        HudRenderCallback.EVENT.register((ms, td) -> Modules.run("Debug", () -> Debug.hud(ms, td)));
+        WorldRenderEvents.END_MAIN.register(ctx -> Modules.run("ESP-capture", () -> Esp.capture()));
+        HudElementRegistry.addLast(Identifier.of("aimassist", "overlay"), (ctx, counter) -> {
+            float td = counter.getTickProgress(true);
+            MinecraftClient mc = MinecraftClient.getInstance();
+            Modules.run("Zoom", () -> Zoom.frame(mc));
+            Modules.run("ESP", () -> { if (Config.I.overlay) Esp.hud(ctx, td); });
+            Modules.run("AimFrame", () -> AimAssist.frame(mc, td));
+            Modules.run("HUD", () -> { if (Config.I.overlay) Hud.hud(ctx, td); });
+            Modules.run("Debug", () -> Debug.hud(ctx, td));
+        });
 
-        // При выходе возвращаем настройки графики (если был FPS Boost)
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> FpsBoost.restore(c, false));
 
-        // Кнопки в меню паузы (Esc) — для телефона
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof GameMenuScreen)) return;
-            Screens.getButtons(screen).add(new ButtonWidget(6, 6, 120, 20,
-                    new LiteralText("Sder alpha"), b -> client.openScreen(new SderMenu(screen))));
+            Screens.getButtons(screen).add(ButtonWidget.builder(Text.literal("Sder alpha"),
+                    b -> client.setScreen(new SderMenu(screen))).dimensions(6, 6, 120, 20).build());
             pauseToggle(screen, 30, "Aim Assist", () -> Config.I.enabled, v -> Config.I.enabled = v);
             pauseToggle(screen, 54, "Trigger", () -> Config.I.triggerEnabled, v -> Config.I.triggerEnabled = v);
             pauseToggle(screen, 78, "Attack Aura", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v);
@@ -92,20 +94,20 @@ public class AimAssistMod implements ClientModInitializer {
 
     private static KeyBinding reg(String name, int key) {
         return KeyBindingHelper.registerKeyBinding(
-                new KeyBinding(name, InputUtil.Type.KEYSYM, key, "category.aimassist"));
+                new KeyBinding(name, InputUtil.Type.KEYSYM, key, CATEGORY));
     }
 
     private static void pauseToggle(Screen screen, int y, String name,
                                     Supplier<Boolean> get, Consumer<Boolean> set) {
-        Screens.getButtons(screen).add(new ButtonWidget(6, y, 120, 20, label(name, get.get()), b -> {
+        Screens.getButtons(screen).add(ButtonWidget.builder(label(name, get.get()), b -> {
             set.accept(!get.get());
             Config.save();
             b.setMessage(label(name, get.get()));
-        }));
+        }).dimensions(6, y, 120, 20).build());
     }
 
-    private static LiteralText label(String n, boolean v) {
-        return new LiteralText(n + ": " + (v ? "ON" : "OFF"));
+    private static Text label(String n, boolean v) {
+        return Text.literal(n + ": " + (v ? "ON" : "OFF"));
     }
 
     private void flip(MinecraftClient mc, String name, Supplier<Boolean> get, Consumer<Boolean> set) {
@@ -122,8 +124,8 @@ public class AimAssistMod implements ClientModInitializer {
         while (bambooKey.wasPressed()) AutoBamboo.start(mc);
         while (danceKey.wasPressed()) {
             if (Config.I.danceEnabled) Dance.toggle();
-            else if (mc.player != null) mc.player.sendMessage(new LiteralText("Dance выключен (включи в Visual)"), true);
+            else if (mc.player != null) mc.player.sendMessage(Text.literal("Dance выключен (включи в Visual)"), true);
         }
-        while (menuKey.wasPressed()) mc.openScreen(new SderMenu(null));
+        while (menuKey.wasPressed()) mc.setScreen(new SderMenu(null));
     }
 }

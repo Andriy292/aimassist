@@ -11,7 +11,7 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.text.LiteralText;
+import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
@@ -26,11 +26,7 @@ import net.minecraft.world.RaycastContext;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Auto Bridge: ставит блоки под тобой. Голова (камера) поворачивается к блоку и держит на нём взгляд.
- * Блок ставится нажатием кнопки "использовать" — без отправки пакета; запасной прямой способ включается в меню.
- * Режимы: Legit (с задержкой), Normal (быстрее + шифт на краю), Super (каждый тик, без остановок).
- */
+/** Auto Bridge: ставит блоки под тобой. */
 public class AutoBridge {
     public static final String[] MODES = {"Legit", "Normal", "Super"};
 
@@ -51,7 +47,7 @@ public class AutoBridge {
 
     private static boolean replaceable(MinecraftClient mc, BlockPos pos) {
         BlockState s = mc.world.getBlockState(pos);
-        return s.isAir() || s.getMaterial().isReplaceable();
+        return s.isAir() || s.isReplaceable();
     }
 
     private static boolean placeable(ItemStack s) {
@@ -64,9 +60,9 @@ public class AutoBridge {
     }
 
     private static int findSlot(ClientPlayerEntity p) {
-        int cur = p.inventory.selectedSlot;
-        if (placeable(p.inventory.getStack(cur))) return cur;
-        for (int i = 0; i < 9; i++) if (placeable(p.inventory.getStack(i))) return i;
+        int cur = p.getInventory().getSelectedSlot();
+        if (placeable(p.getInventory().getStack(cur))) return cur;
+        for (int i = 0; i < 9; i++) if (placeable(p.getInventory().getStack(i))) return i;
         return -1;
     }
 
@@ -76,7 +72,6 @@ public class AutoBridge {
         return c.add(a, b, 0);
     }
 
-    /** Ищем, к какому соседнему блоку и с какой грани можно поставить блок в позицию t. */
     private static Place findPlace(MinecraftClient mc, ClientPlayerEntity p, Vec3d eye, BlockPos t) {
         double[][] offs = {{0, 0}, {0.3, 0}, {-0.3, 0}, {0, 0.3}, {0, -0.3}, {0.3, 0.3}, {-0.3, -0.3}};
         for (Direction d : ORDER) {
@@ -92,11 +87,11 @@ public class AutoBridge {
                 BlockHitResult hit = mc.world.raycast(new RaycastContext(eye, end,
                         RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, p));
                 if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(n) && hit.getSide() == side) {
-                    return new Place(n, side, pt, true); // камерой попасть в эту грань можно -> ставим кнопкой
+                    return new Place(n, side, pt, true);
                 }
             }
         }
-        if (Config.I.bridgeDirect) { // запасной вариант: центр грани, прямой способ
+        if (Config.I.bridgeDirect) {
             for (Direction d : ORDER) {
                 BlockPos n = t.offset(d);
                 if (replaceable(mc, n)) continue;
@@ -111,7 +106,7 @@ public class AutoBridge {
     private static void release(ClientPlayerEntity p) {
         lookPoint = null;
         slotWait = 0;
-        if (prevSlot >= 0 && p != null) p.inventory.selectedSlot = prevSlot;
+        if (prevSlot >= 0 && p != null) p.getInventory().setSelectedSlot(prevSlot);
         prevSlot = -1;
     }
 
@@ -130,32 +125,29 @@ public class AutoBridge {
         double tol = mode == 0 ? 6 : (mode == 1 ? 14 : 360);
         double lead = mode == 0 ? 1.5 : (mode == 1 ? 2.5 : 4.0);
 
-        // нужен блок в хотбаре
         int slot = findSlot(p);
         long now = System.currentTimeMillis();
         if (slot < 0) {
             Debug.bridge = "need blocks in hotbar";
             if (now - warnMs > 3000) {
                 warnMs = now;
-                p.sendMessage(new LiteralText("Auto Bridge: нужны блоки в хотбаре"), true);
+                p.sendMessage(Text.literal("Auto Bridge: нужны блоки в хотбаре"), true);
             }
             return;
         }
-        if (p.inventory.selectedSlot != slot) {
-            if (prevSlot < 0) prevSlot = p.inventory.selectedSlot;
-            p.inventory.selectedSlot = slot;
-            slotWait = 1; // даём серверу узнать о смене слота
+        if (p.getInventory().getSelectedSlot() != slot) {
+            if (prevSlot < 0) prevSlot = p.getInventory().getSelectedSlot();
+            p.getInventory().setSelectedSlot(slot);
+            slotWait = 1;
         }
         if (slotWait > 0) { slotWait--; return; }
 
-        // шифт на краю (Legit и Normal) — чтобы не упасть, пока ставим
         if (mode != 2 && p.isOnGround() && SafeWalk.unsupportedAhead(mc, p, 2.0)) Sneak.want();
 
         Vec3d eye = p.getCameraPosVec(1.0f);
         Vec3d v = p.getVelocity();
         int by = MathHelper.floor(p.getY() + 1.0E-4) - 1;
 
-        // куда нужен блок: под ногами и чуть впереди по движению
         List<BlockPos> cand = new ArrayList<>();
         double[] fr = {0.0, 0.35, 0.7, 1.0};
         for (double f : fr) {
@@ -170,10 +162,9 @@ public class AutoBridge {
         }
 
         if (found == null) {
-            // ставить нечего — держим взгляд на последнем поставленном блоке
             if (lookPoint != null && now < lookUntil) {
                 float[] a = AimAssist.angles(eye, lookPoint.x, lookPoint.y, lookPoint.z);
-                if (c.bridgeBody) Silent.aim(p, a[0], a[1], 70.0f, false);   // тело и голова смотрят на блок, камера твоя
+                if (c.bridgeBody) Silent.aim(p, a[0], a[1], 70.0f, false);
                 else AimAssist.step(p, a[0], a[1], speed);
                 Debug.bridge = "looking at placed block";
             } else {
@@ -183,11 +174,9 @@ public class AutoBridge {
             return;
         }
 
-        // голова поворачивается к грани
         float[] a = AimAssist.angles(eye, found.point.x, found.point.y, found.point.z);
         double err;
         if (c.bridgeBody) {
-            // Body aim: поворачиваем тело и голову (silent), камера остаётся там, куда смотришь ты
             Silent.aim(p, a[0], a[1], 70.0f, false);
             boolean mixinOk = Diag.silentPacket || Diag.silentTick;
             err = Silent.applied ? Silent.errorFromApplied(a[0], a[1]) : (mixinOk ? 999 : Silent.errorFromComputed(a[0], a[1]));
@@ -203,11 +192,10 @@ public class AutoBridge {
         }
 
         if (found.viaKey && !c.bridgeBody) {
-            // нажимаем кнопку "использовать", когда прицел уже на нужной грани
             if (mc.crosshairTarget instanceof BlockHitResult) {
                 BlockHitResult cr = (BlockHitResult) mc.crosshairTarget;
                 if (cr.getType() == HitResult.Type.BLOCK && cr.getBlockPos().equals(found.support) && cr.getSide() == found.side) {
-                    KeyBinding.onKeyPressed(KeyBindingHelper.getBoundKeyOf(mc.options.keyUse));
+                    KeyBinding.onKeyPressed(KeyBindingHelper.getBoundKeyOf(mc.options.useKey));
                     lastPlaceMs = now;
                     Debug.bridge = "placed (key)";
                     return;
@@ -216,7 +204,7 @@ public class AutoBridge {
             Debug.bridge = "aiming at face";
         } else {
             BlockHitResult hit = new BlockHitResult(found.point, found.side, found.support, false);
-            ActionResult r = mc.interactionManager.interactBlock(p, mc.world, Hand.MAIN_HAND, hit);
+            ActionResult r = mc.interactionManager.interactBlock(p, Hand.MAIN_HAND, hit);
             if (r.isAccepted()) {
                 p.swingHand(Hand.MAIN_HAND);
                 lastPlaceMs = now;

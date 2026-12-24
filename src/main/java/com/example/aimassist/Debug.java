@@ -2,7 +2,7 @@ package com.example.aimassist;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.gui.DrawContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +17,7 @@ public class Debug {
     public static String aura = "";
     public static String elytra = "";
 
-    public static void hud(MatrixStack ms, float td) {
+    public static void hud(DrawContext ctx, float td) {
         Config c = Config.I;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (!c.debug || mc.player == null || mc.options.hudHidden) return;
@@ -36,7 +36,7 @@ public class Debug {
         int sw = mc.getWindow().getScaledWidth();
         int y = 4;
         for (String s : lines) {
-            tr.drawWithShadow(ms, s, sw - tr.getWidth(s) - 4, y, 0xFFFFFF);
+            ctx.drawTextWithShadow(tr, s, sw - tr.getWidth(s) - 4, y, 0xFFFFFFFF);
             y += 10;
         }
     }

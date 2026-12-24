@@ -5,7 +5,7 @@ import com.example.aimassist.Diag;
 import com.example.aimassist.Silent;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,16 +18,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(PlayerEntityModel.class)
 public class PlayerEntityModelMixin {
-    @Inject(method = "setAngles(Lnet/minecraft/entity/LivingEntity;FFFFF)V", at = @At("TAIL"), require = 0)
-    private void aimassist$model(LivingEntity entity, float f, float g, float h, float i, float j, CallbackInfo ci) {
+    @Inject(method = "setAngles(Lnet/minecraft/client/render/entity/state/PlayerEntityRenderState;)V", at = @At("TAIL"), require = 0)
+    private void aimassist$model(PlayerEntityRenderState state, CallbackInfo ci) {
         Diag.playerModel = true;
         if (!Dance.active && !Silent.active) return;
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc == null || entity != mc.player) return;
-        PlayerEntityModel<?> m = (PlayerEntityModel<?>) (Object) this;
+        if (mc == null || mc.player == null || state.id != mc.player.getId()) return;
+        PlayerEntityModel m = (PlayerEntityModel) (Object) this;
 
         if (Dance.active) {
-            float[] p = Dance.pose(Dance.ticks + mc.getTickDelta());
+            float td = mc.getRenderTickCounter().getTickProgress(true);
+            float[] p = Dance.pose(Dance.ticks + td);
             m.head.pitch += r(p[0]);
             m.head.yaw += r(p[1]);
             m.body.yaw = r(p[2]);
@@ -38,7 +39,6 @@ public class PlayerEntityModelMixin {
         } else {
             m.head.pitch = r(Silent.pitch);
         }
-        // второй слой скина повторяет основной
         m.hat.copyTransform(m.head);
         m.jacket.copyTransform(m.body);
         m.rightSleeve.copyTransform(m.rightArm);

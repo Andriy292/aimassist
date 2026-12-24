@@ -15,10 +15,10 @@ public class Trail {
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         if (!c.trail || mc.player == null) { pts.clear(); return; }
-        Vec3d pos = mc.player.getPos();
+        Vec3d pos = mc.player.getEntityPos();
         boolean moved = pts.isEmpty() || pts.get(pts.size() - 1).squaredDistanceTo(pos) > 0.0004;
         if (moved) pts.add(pos);
-        else if (!pts.isEmpty()) pts.remove(0); // стоим на месте — след постепенно тает
+        else if (!pts.isEmpty()) pts.remove(0);
         while (pts.size() > (int) c.trailLength) pts.remove(0);
     }
 }

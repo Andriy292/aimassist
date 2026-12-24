@@ -49,22 +49,22 @@ public class AimAssist {
 
     /** Простой доворот за тик (используется Auto Ore). */
     public static double step(ClientPlayerEntity me, float ty, float tp, double k) {
-        float dyaw = MathHelper.wrapDegrees(ty - me.yaw);
-        float dpitch = tp - me.pitch;
+        float dyaw = MathHelper.wrapDegrees(ty - me.getYaw());
+        float dpitch = tp - me.getPitch();
         double err = Math.hypot(dyaw, dpitch);
         if (err < 0.3) return err;
         double sy = MathHelper.clamp(dyaw * k, -30.0, 30.0);
         double sp = MathHelper.clamp(dpitch * k, -30.0, 30.0);
-        me.yaw += (float) sy;
-        me.pitch = MathHelper.clamp(me.pitch + (float) sp, -90.0f, 90.0f);
+        me.setYaw(me.getYaw() + (float) sy);
+        me.setPitch(MathHelper.clamp(me.getPitch() + (float) sp, -90.0f, 90.0f));
         return err;
     }
 
     /** Запасной плавный режим по тикам (если покадровый не работает). */
     public static double smoothStep(ClientPlayerEntity me, float ty, float tp) {
         Config c = Config.I;
-        float dyaw = MathHelper.wrapDegrees(ty - me.yaw);
-        float dpitch = tp - me.pitch;
+        float dyaw = MathHelper.wrapDegrees(ty - me.getYaw());
+        float dpitch = tp - me.getPitch();
         double err = Math.hypot(dyaw, dpitch);
         boolean close = err < 0.15;
         double wantYaw = close ? 0 : dyaw * c.speed;
@@ -74,17 +74,16 @@ public class AimAssist {
         velPitch += (wantPitch - velPitch) * a;
         velYaw = MathHelper.clamp(velYaw, -25.0, 25.0);
         velPitch = MathHelper.clamp(velPitch, -25.0, 25.0);
-        me.yaw += (float) velYaw;
-        me.pitch = MathHelper.clamp(me.pitch + (float) velPitch, -90.0f, 90.0f);
+        me.setYaw(me.getYaw() + (float) velYaw);
+        me.setPitch(MathHelper.clamp(me.getPitch() + (float) velPitch, -90.0f, 90.0f));
         return err;
     }
 
     private static double rate(double speed) {
         double s = Math.min(Math.max(speed, 0.02), 0.98);
-        return -Math.log(1.0 - s) * 20.0; // та же скорость сходимости, что "доля за тик", но в секундах
+        return -Math.log(1.0 - s) * 20.0;
     }
 
-    /** Текущая цель наводки (для Target HUD и эффектов). */
     public static Entity target() { return active ? locked : null; }
 
     private static void reset() {
@@ -93,10 +92,6 @@ public class AimAssist {
         velYaw = velPitch = 0;
     }
 
-    /**
-     * КАЖДЫЙ КАДР: камера плавно разгоняется к цели и плавно тормозит у неё.
-     * Скорость ограничена ускорением (Smoothness) и "кривой торможения", поэтому нет рывков и перелёта.
-     */
     public static void frame(MinecraftClient mc, float td) {
         long now = System.nanoTime();
         double dt = lastNs == 0 ? 0.016 : Math.min(Math.max((now - lastNs) / 1.0e9, 0.001), 0.1);
@@ -122,7 +117,7 @@ public class AimAssist {
         double err = Math.hypot(ey, ep);
 
         double r = rate(c.speed);
-        double amax = 150.0 + 5000.0 * Math.pow(1.0 - c.smoothness, 2.0); // град/сек^2
+        double amax = 150.0 + 5000.0 * Math.pow(1.0 - c.smoothness, 2.0);
         double vmax = 720.0;
 
         double dvy = 0, dvp = 0;
@@ -137,21 +132,20 @@ public class AimAssist {
         fvy += ay;
         fvp += ap;
 
-        me.changeLookDirection(fvy * dt / 0.15, fvp * dt / 0.15); // как обычное движение мыши
+        me.changeLookDirection(fvy * dt / 0.15, fvp * dt / 0.15);
     }
 
-    /** Раз в тик: выбор цели и проверки. Если покадровый режим не запущен — крутит сам. */
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
         ClientPlayerEntity me = mc.player;
-        boolean aura = c.auraCamera();   // Silent-режим камеру не трогает
+        boolean aura = c.auraCamera();
         active = false;
 
         if (me == null || mc.world == null) { reset(); return; }
         if (!(c.enabled || aura)) { reset(); Debug.aim = "off"; return; }
         if (c.oreEnabled || c.bridgeEnabled) { reset(); Debug.aim = "paused (Ore/Bridge)"; return; }
         if (mc.currentScreen != null) { reset(); Debug.aim = "menu open"; return; }
-        if (!aura && c.onlyWhileAttacking && !mc.options.keyAttack.isPressed() && !c.triggerEnabled) {
+        if (!aura && c.onlyWhileAttacking && !mc.options.attackKey.isPressed() && !c.triggerEnabled) {
             locked = null; Debug.aim = "hold attack button"; return;
         }
 
@@ -162,7 +156,7 @@ public class AimAssist {
 
         if (locked != null && valid(me, locked)) {
             float[] a = anglesToEntity(eye, locked);
-            double ang = Math.hypot(MathHelper.wrapDegrees(a[0] - me.yaw), a[1] - me.pitch);
+            double ang = Math.hypot(MathHelper.wrapDegrees(a[0] - me.getYaw()), a[1] - me.getPitch());
             if (ang <= fovEff / 2.0 * 1.5) { target = locked; ty = a[0]; tp = a[1]; }
         }
         if (target == null) {
@@ -170,7 +164,7 @@ public class AimAssist {
             for (Entity e : mc.world.getEntities()) {
                 if (!valid(me, e)) continue;
                 float[] a = anglesToEntity(eye, e);
-                double ang = Math.hypot(MathHelper.wrapDegrees(a[0] - me.yaw), a[1] - me.pitch);
+                double ang = Math.hypot(MathHelper.wrapDegrees(a[0] - me.getYaw()), a[1] - me.getPitch());
                 if (ang < best) { best = ang; target = e; ty = a[0]; tp = a[1]; }
             }
         }
@@ -184,7 +178,7 @@ public class AimAssist {
 
         boolean frameAlive = System.nanoTime() - lastFrameNs < 250_000_000L;
         double err = frameAlive
-                ? Math.hypot(MathHelper.wrapDegrees(ty - me.yaw), tp - me.pitch)
+                ? Math.hypot(MathHelper.wrapDegrees(ty - me.getYaw()), tp - me.getPitch())
                 : smoothStep(me, ty, tp);
         Debug.aim = target.getName().getString() + " off by " + (int) err + " deg" + (frameAlive ? "" : " (tick mode)");
     }

@@ -4,7 +4,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.SplashPotionItem;
-import net.minecraft.text.LiteralText;
+import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 
 import java.util.ArrayList;
@@ -26,25 +26,25 @@ public class AutoBamboo {
         ClientPlayerEntity p = mc.player;
         if (p == null || mc.world == null || running) return;
         if (!c.bambooEnabled) {
-            if (p != null) p.sendMessage(new LiteralText("Auto Bamboo выключен (включи в Misc)"), true);
+            p.sendMessage(Text.literal("Auto Bamboo выключен (включи в Misc)"), true);
             return;
         }
         queue.clear();
         for (int i = 0; i < 9; i++) {
-            ItemStack s = p.inventory.getStack(i);
+            ItemStack s = p.getInventory().getStack(i);
             if (!s.isEmpty() && s.getItem() instanceof SplashPotionItem) queue.add(i);
         }
         if (queue.isEmpty()) {
-            p.sendMessage(new LiteralText("Auto Bamboo: нет взрывных зелий в хотбаре"), true);
+            p.sendMessage(Text.literal("Auto Bamboo: нет взрывных зелий в хотбаре"), true);
             return;
         }
-        prevSlot = p.inventory.selectedSlot;
+        prevSlot = p.getInventory().getSelectedSlot();
         int total = (int) (c.bambooSeconds * 20);
         spacing = Math.max(5, total / queue.size());
         running = true;
         stage = 0;
-        wait = 2; // пара тиков, чтобы сервер увидел, что мы смотрим вниз
-        p.sendMessage(new LiteralText("Auto Bamboo: бросаю зелья (" + queue.size() + ")"), true);
+        wait = 2;
+        p.sendMessage(Text.literal("Auto Bamboo: бросаю зелья (" + queue.size() + ")"), true);
     }
 
     public static void tick(MinecraftClient mc) {
@@ -52,17 +52,16 @@ public class AutoBamboo {
         if (!running) return;
         if (p == null || mc.world == null || !Config.I.bambooEnabled) { finish(p); return; }
 
-        // смотрим вниз телом: зелья полетят тебе под ноги, камера не двигается
-        Silent.aim(p, p.yaw, 90.0f, 90.0f, false);
+        Silent.aim(p, p.getYaw(), 90.0f, 90.0f, false);
         if (wait > 0) { wait--; return; }
 
         if (stage == 0) {
             if (queue.isEmpty()) { finish(p); return; }
-            p.inventory.selectedSlot = queue.remove(0); // сервер узнает о слоте на следующем тике
+            p.getInventory().setSelectedSlot(queue.remove(0));
             stage = 1;
             wait = 1;
         } else {
-            mc.interactionManager.interactItem(p, mc.world, Hand.MAIN_HAND); // бросок
+            mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
             p.swingHand(Hand.MAIN_HAND);
             stage = 0;
             wait = Math.max(0, spacing - 2);
@@ -72,7 +71,7 @@ public class AutoBamboo {
     private static void finish(ClientPlayerEntity p) {
         running = false;
         queue.clear();
-        if (p != null && prevSlot >= 0) p.inventory.selectedSlot = prevSlot;
+        if (p != null && prevSlot >= 0) p.getInventory().setSelectedSlot(prevSlot);
         prevSlot = -1;
     }
 }

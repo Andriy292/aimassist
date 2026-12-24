@@ -56,9 +56,8 @@ public class Dance {
         if (p == null || !Config.I.danceEnabled) { active = false; return; }
         if (!active) return;
         ticks++;
-        Input in = p.input;
-        // танец прерывается, если ты пошёл, прыгнул или присел
-        if (in.pressingForward || in.pressingBack || in.pressingLeft || in.pressingRight || in.jumping || in.sneaking) {
+        net.minecraft.util.PlayerInput in = p.input.playerInput;
+        if (in.forward() || in.backward() || in.left() || in.right() || in.jump() || in.sneak()) {
             active = false;
         }
     }

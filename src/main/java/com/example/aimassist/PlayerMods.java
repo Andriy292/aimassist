@@ -14,16 +14,15 @@ public class PlayerMods {
         ClientPlayerEntity p = mc.player;
         if (p == null || mc.world == null) { flyWas = false; return; }
 
-        // Fly
         if (c.flyEnabled) {
-            p.abilities.allowFlying = true;
-            p.abilities.flying = true;
-            p.abilities.setFlySpeed((float) (0.05 * c.flySpeed));
+            p.getAbilities().allowFlying = true;
+            p.getAbilities().flying = true;
+            p.getAbilities().setFlySpeed((float) (0.05 * c.flySpeed));
             flyWas = true;
         } else if (flyWas) {
-            p.abilities.flying = false;
-            p.abilities.allowFlying = p.isCreative() || p.isSpectator();
-            p.abilities.setFlySpeed(0.05f);
+            p.getAbilities().flying = false;
+            p.getAbilities().allowFlying = p.isCreative() || p.isSpectator();
+            p.getAbilities().setFlySpeed(0.05f);
             flyWas = false;
         }
 
@@ -31,10 +30,9 @@ public class PlayerMods {
         if (mc.currentScreen == null) {
             Vec3d v = p.getVelocity();
 
-            // Speed: подталкиваем скорость вперёд, пока она ниже предела
-            if (c.speedEnabled && !p.abilities.flying) {
-                boolean moving = mc.options.keyForward.isPressed() || mc.options.keyBack.isPressed()
-                        || mc.options.keyLeft.isPressed() || mc.options.keyRight.isPressed();
+            if (c.speedEnabled && !p.getAbilities().flying) {
+                boolean moving = mc.options.forwardKey.isPressed() || mc.options.backKey.isPressed()
+                        || mc.options.leftKey.isPressed() || mc.options.rightKey.isPressed();
                 double hs = Math.hypot(v.x, v.z);
                 double cap = 0.28 * c.speedMult;
                 if (moving && hs > 0.02 && hs < cap) {
@@ -44,8 +42,7 @@ public class PlayerMods {
                 }
             }
 
-            // High Jump: в момент отрыва от земли усиливаем вертикальную скорость
-            if (c.jumpEnabled && prevGround && !ground && v.y > 0.2 && !p.abilities.flying) {
+            if (c.jumpEnabled && prevGround && !ground && v.y > 0.2 && !p.getAbilities().flying) {
                 p.setVelocity(v.x, v.y * c.jumpMult, v.z);
             }
         }

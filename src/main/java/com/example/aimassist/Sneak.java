@@ -14,19 +14,19 @@ public class Sneak {
     public static void want() { wanted = true; }
 
     public static void apply(MinecraftClient mc) {
-        KeyBinding k = mc.options.keySneak;
+        KeyBinding k = mc.options.sneakKey;
         if (wanted) {
             weSneak = true;
             k.setPressed(true);
         } else if (weSneak) {
             weSneak = false;
-            k.setPressed(physical(mc, k)); // вернуть то, что реально держит игрок
+            k.setPressed(physical(mc, k));
         }
     }
 
     public static boolean physical(MinecraftClient mc, KeyBinding k) {
         try {
-            return InputUtil.isKeyPressed(mc.getWindow().getHandle(), KeyBindingHelper.getBoundKeyOf(k).getCode());
+            return InputUtil.isKeyPressed(mc.getWindow(), KeyBindingHelper.getBoundKeyOf(k).getCode());
         } catch (Exception e) {
             return false;
         }

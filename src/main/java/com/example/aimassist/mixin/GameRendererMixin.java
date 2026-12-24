@@ -1,5 +1,6 @@
 package com.example.aimassist.mixin;
 
+import com.example.aimassist.Diag;
 import com.example.aimassist.Zoom;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.GameRenderer;
@@ -12,10 +13,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true, require = 0)
-    private void aimassist$zoom(Camera camera, float tickDelta, boolean changingFov, CallbackInfoReturnable<Double> cir) {
-        com.example.aimassist.Diag.zoom = true;
+    private void aimassist$zoom(Camera camera, float tickProgress, boolean changingFov, CallbackInfoReturnable<Float> cir) {
+        Diag.zoom = true;
         if (!changingFov) return;
         double f = Zoom.factor();
-        if (f > 1.001) cir.setReturnValue(cir.getReturnValue() / f);
+        if (f > 1.001) cir.setReturnValue((float) (cir.getReturnValue() / f));
     }
 }
