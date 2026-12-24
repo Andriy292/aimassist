@@ -214,7 +214,7 @@ public class Esp {
 
     // ---------------------------------------------------------------- сущности
     /** Бокс сущности в этом кадре (bx1..bz2). false — позади камеры. */
-    private static boolean entityBox(LivingEntity e, float td) {
+    private static boolean entityBox(Entity e, float td) {
         double dx = MathHelper.lerp(td, e.lastRenderX, e.getX()) - e.getX();
         double dy = MathHelper.lerp(td, e.lastRenderY, e.getY()) - e.getY();
         double dz = MathHelper.lerp(td, e.lastRenderZ, e.getZ()) - e.getZ();
