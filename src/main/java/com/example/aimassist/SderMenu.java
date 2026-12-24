@@ -295,30 +295,30 @@ public class SderMenu extends Screen {
         visual.add(mod("ESP Skeleton", () -> Config.I.skeleton, v -> Config.I.skeleton = v,
                 cy("Color", Colors.NAMES, () -> Config.I.skeletonColor, v -> Config.I.skeletonColor = v),
                 new TextRow(() -> "Players/Mobs: switches in ESP Box")));
-        visual.add(mod("China Hat", () -> Config.I.chinaHat, v -> Config.I.chinaHat = v,
+        List<Module> world = new ArrayList<>();
+        world.add(mod("China Hat", () -> Config.I.chinaHat, v -> Config.I.chinaHat = v,
                 cy("Color", Colors.NAMES, () -> Config.I.hatColor, v -> Config.I.hatColor = v)));
-        visual.add(mod("Target HUD", () -> Config.I.targetHud, v -> Config.I.targetHud = v));
-        visual.add(mod("Hit Sound", () -> Config.I.hitSound, v -> Config.I.hitSound = v,
+        world.add(mod("Target HUD", () -> Config.I.targetHud, v -> Config.I.targetHud = v));
+        world.add(mod("Hit Sound", () -> Config.I.hitSound, v -> Config.I.hitSound = v,
                 cy("Sound", Feedback.SOUNDS, () -> Config.I.hitSoundType, v -> Config.I.hitSoundType = v),
                 sl("Volume", 0, 2, 1, () -> Config.I.hitVolume, v -> Config.I.hitVolume = v)));
-        visual.add(mod("Kill Effect", () -> Config.I.killEffect, v -> Config.I.killEffect = v,
+        world.add(mod("Kill Effect", () -> Config.I.killEffect, v -> Config.I.killEffect = v,
                 cy("Effect", Feedback.KILLS, () -> Config.I.killEffectType, v -> Config.I.killEffectType = v)));
-        visual.add(mod("Dance (X)", () -> Config.I.danceEnabled, v -> Config.I.danceEnabled = v,
+        world.add(mod("Dance (X)", () -> Config.I.danceEnabled, v -> Config.I.danceEnabled = v,
                 sl("Speed", 0.5, 2.0, 1, () -> Config.I.danceSpeed, v -> Config.I.danceSpeed = v),
                 new ButtonRow("Start / stop dance", () -> { if (Config.I.danceEnabled) Dance.toggle(); }),
                 new TextRow(() -> "Visible in 3rd person (F5), only on your screen")));
-        visual.add(mod("Chat Coords", () -> Config.I.chatCoords, v -> Config.I.chatCoords = v));
-        visual.add(mod("Zoom (Z)", () -> Config.I.zoomEnabled, v -> Config.I.zoomEnabled = v,
+        world.add(mod("Chat Coords", () -> Config.I.chatCoords, v -> Config.I.chatCoords = v));
+        world.add(mod("Zoom (Z)", () -> Config.I.zoomEnabled, v -> Config.I.zoomEnabled = v,
                 sl("Factor", 1.5, 10, 1, () -> Config.I.zoomFactor, v -> Config.I.zoomFactor = v)));
-        visual.add(mod("Watermark", () -> Config.I.watermark, v -> Config.I.watermark = v,
+        world.add(mod("Watermark", () -> Config.I.watermark, v -> Config.I.watermark = v,
                 cy("HUD color", Colors.NAMES, () -> Config.I.hudColor, v -> Config.I.hudColor = v)));
-        visual.add(mod("FPS Counter", () -> Config.I.fpsCounter, v -> Config.I.fpsCounter = v));
-        visual.add(mod("Ping Counter", () -> Config.I.pingCounter, v -> Config.I.pingCounter = v));
-        visual.add(mod("Keybind List", () -> Config.I.keybindHud, v -> Config.I.keybindHud = v));
+        world.add(mod("FPS Counter", () -> Config.I.fpsCounter, v -> Config.I.fpsCounter = v));
+        world.add(mod("Ping Counter", () -> Config.I.pingCounter, v -> Config.I.pingCounter = v));
+        world.add(mod("Keybind List", () -> Config.I.keybindHud, v -> Config.I.keybindHud = v));
         t.add(visual);
 
         // ---------------- World ----------------
-        List<Module> world = new ArrayList<>();
         world.add(mod("X-Ray", () -> Config.I.xray, v -> Config.I.xray = v,
                 sl("Radius", 6, 24, 0, () -> Config.I.xrayRadius, v -> Config.I.xrayRadius = v)));
         List<Row> oreRows = new ArrayList<>();
@@ -348,7 +348,10 @@ public class SderMenu extends Screen {
         List<Module> misc = new ArrayList<>();
         misc.add(mod("Auto Ore", () -> Config.I.oreEnabled, v -> Config.I.oreEnabled = v,
                 cy("Ore", Ores.NAMES, () -> Config.I.oreType, v -> Config.I.oreType = v),
-                sl("Radius", 4, 20, 0, () -> Config.I.oreRadius, v -> Config.I.oreRadius = v)));
+                sl("Radius", 16, 64, 0, () -> Config.I.oreRange, v -> Config.I.oreRange = v)));
+        misc.add(mod("Auto Apple", () -> Config.I.appleEnabled, v -> { Config.I.appleEnabled = v; if (v) Config.I.oreEnabled = false; },
+                new TextRow(() -> "Look at flat ground, then on"),
+                new TextRow(() -> "Need: oak sapling, bone meal, axe")));
         misc.add(mod("Speed", () -> Config.I.speedEnabled, v -> Config.I.speedEnabled = v,
                 sl("Multiplier", 1, 3, 1, () -> Config.I.speedMult, v -> Config.I.speedMult = v)));
         misc.add(mod("Fly", () -> Config.I.flyEnabled, v -> Config.I.flyEnabled = v,

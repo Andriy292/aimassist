@@ -87,6 +87,8 @@ public class Config {
     public boolean oreEnabled = false;
     public int oreType = 5;
     public double oreRadius = 10;
+    public double oreRange = 64;
+    public boolean appleEnabled = false;
     public boolean speedEnabled = false;
     public double speedMult = 1.5;
     public boolean flyEnabled = false;
@@ -142,6 +144,7 @@ public class Config {
         c.fogG = cl(c.fogG, 0, 255, 60);
         c.fogB = cl(c.fogB, 0, 255, 200);
         c.oreRadius = cl(c.oreRadius, 4, 20, 10);
+        c.oreRange = cl(c.oreRange, 16, 64, 64);
         c.speedMult = cl(c.speedMult, 1, 3, 1.5);
         c.flySpeed = cl(c.flySpeed, 0.5, 5, 1.0);
         c.jumpMult = cl(c.jumpMult, 1, 3, 1.5);
@@ -188,6 +191,7 @@ public class Config {
             I = c;
             // «опасные» режимы всегда стартуют выключенными
             I.oreEnabled = false;
+            I.appleEnabled = false;
             I.flyEnabled = false;
             I.fpsBoost = false;
             I.bridgeEnabled = false;

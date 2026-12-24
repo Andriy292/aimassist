@@ -48,6 +48,7 @@ public class AimAssistMod implements ClientModInitializer {
             Modules.run("ElytraTarget", () -> ElytraTarget.tick(mc));
             Modules.run("AutoBamboo", () -> AutoBamboo.tick(mc));
             Modules.run("TriggerBot", () -> TriggerBot.tick(mc));
+            Modules.run("AutoApple", () -> AutoApple.tick(mc));
             Modules.run("AutoOre", () -> AutoOre.tick(mc));
             Modules.run("AutoClicker", () -> AutoClicker.tick(mc));
             Sneak.apply(mc);
