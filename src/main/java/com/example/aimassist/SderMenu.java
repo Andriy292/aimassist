@@ -295,6 +295,9 @@ public class SderMenu extends Screen {
         visual.add(mod("ESP Skeleton", () -> Config.I.skeleton, v -> Config.I.skeleton = v,
                 cy("Color", Colors.NAMES, () -> Config.I.skeletonColor, v -> Config.I.skeletonColor = v),
                 new TextRow(() -> "Players/Mobs: switches in ESP Box")));
+        visual.add(mod("Item ESP", () -> Config.I.espItems, v -> Config.I.espItems = v,
+                cy("Color", Colors.NAMES, () -> Config.I.itemColor, v -> Config.I.itemColor = v),
+                tg("Name", () -> Config.I.itemEspName, v -> Config.I.itemEspName = v)));
         List<Module> world = new ArrayList<>();
         world.add(mod("China Hat", () -> Config.I.chinaHat, v -> Config.I.chinaHat = v,
                 cy("Color", Colors.NAMES, () -> Config.I.hatColor, v -> Config.I.hatColor = v)));

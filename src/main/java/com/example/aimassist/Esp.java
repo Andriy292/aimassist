@@ -13,10 +13,12 @@ import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.Window;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.AbstractSkeletonEntity;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Matrix4f;
@@ -48,6 +50,7 @@ public class Esp {
     private static double bMinX, bMinY, bMaxX, bMaxY;          // границы бокса на экране
 
     private static final ArrayList<LivingEntity> targets = new ArrayList<>();
+    private static final ArrayList<ItemEntity> itemTargets = new ArrayList<>();
     private static int refresh = 0;
 
     // пул подписей (HP-полоска + ник)
@@ -60,17 +63,23 @@ public class Esp {
     // ---------------------------------------------------------------- список целей (раз в 2 тика)
     public static void tick(MinecraftClient mc) {
         Config c = Config.I;
-        if (!(c.espEnabled || c.chinaHat || c.skeleton) || mc.world == null || mc.player == null) {
+        if (!(c.espEnabled || c.espItems || c.chinaHat || c.skeleton) || mc.world == null || mc.player == null) {
             if (!targets.isEmpty()) targets.clear();
+            if (!itemTargets.isEmpty()) itemTargets.clear();
             return;
         }
         if (--refresh > 0) return;
         refresh = 2;
         targets.clear();
+        itemTargets.clear();
         double maxD = c.espDistance * c.espDistance;
         for (Entity e : mc.world.getEntities()) {
-            if (!(e instanceof LivingEntity) || !e.isAlive()) continue;
             if (mc.player.squaredDistanceTo(e) > maxD) continue;
+            if (c.espItems && e instanceof ItemEntity && !e.removed) {
+                itemTargets.add((ItemEntity) e);
+                continue;
+            }
+            if (!(e instanceof LivingEntity) || !e.isAlive()) continue;
             boolean pl = e instanceof PlayerEntity;
             boolean self = e == mc.player;
             boolean wantEsp = (c.espEnabled || c.skeleton) && !self && (pl ? c.espPlayers : c.espMobs);
@@ -82,12 +91,17 @@ public class Esp {
             targets.sort(Comparator.comparingDouble(e -> m.player.squaredDistanceTo(e)));
             while (targets.size() > MAX_TARGETS) targets.remove(targets.size() - 1);
         }
+        if (itemTargets.size() > MAX_TARGETS) {
+            final MinecraftClient m = mc;
+            itemTargets.sort(Comparator.comparingDouble(e -> m.player.squaredDistanceTo(e)));
+            while (itemTargets.size() > MAX_TARGETS) itemTargets.remove(itemTargets.size() - 1);
+        }
     }
 
     // ---------------------------------------------------------------- камера кадра
     public static void capture(WorldRenderContext ctx) {
         Config cfg = Config.I;
-        if (!cfg.overlay || !(cfg.espEnabled || cfg.chinaHat || cfg.skeleton || cfg.trail || cfg.xray)) { have = false; return; }
+        if (!cfg.overlay || !(cfg.espEnabled || cfg.espItems || cfg.chinaHat || cfg.skeleton || cfg.trail || cfg.xray)) { have = false; return; }
         MinecraftClient mc = MinecraftClient.getInstance();
         Camera cam = ctx.camera();
         Vec3d p = cam.getPos();
@@ -127,7 +141,7 @@ public class Esp {
         if (!have) return;
         have = false;
         if (mc.world == null || mc.player == null || mc.options.hudHidden) return;
-        if (!(c.espEnabled || c.chinaHat || c.skeleton || c.trail || c.xray)) return;
+        if (!(c.espEnabled || c.espItems || c.chinaHat || c.skeleton || c.trail || c.xray)) return;
 
         Window w = mc.getWindow();
         sw = w.getScaledWidth();
@@ -151,6 +165,7 @@ public class Esp {
             if (c.xray) drawXray();
             if (c.trail) drawTrail(mc, c, td);
             if (c.espEnabled || c.skeleton) drawEntities(mc, c, td);
+            if (c.espItems) drawItems(mc, c, td);
         } catch (Exception ignored) { }
 
         tess.draw();
@@ -235,6 +250,29 @@ public class Esp {
                 lHp[lCount] = e.getHealth();
                 lMax[lCount] = e.getMaxHealth();
                 lEnt[lCount] = e;
+                lCount++;
+            }
+        }
+    }
+
+    private static void drawItems(MinecraftClient mc, Config c, float td) {
+        for (int i = 0; i < itemTargets.size(); i++) {
+            ItemEntity item = itemTargets.get(i);
+            if (item.removed || !entityBox(item, td)) continue;
+            int col = Colors.get(c.itemColor, i * 0.07f);
+            boolean ok;
+            if (c.espMode == 0) {
+                box3d(col);
+                ok = bounds(false);
+            } else {
+                ok = bounds2d();
+                if (ok) rect2d(col);
+            }
+            if (ok && c.itemEspName && lCount < MAX_TARGETS) {
+                lMinX[lCount] = bMinX; lMinY[lCount] = bMinY; lMaxX[lCount] = bMaxX; lMaxY[lCount] = bMaxY;
+                lHp[lCount] = 0;
+                lMax[lCount] = 0;
+                lEnt[lCount] = item;
                 lCount++;
             }
         }
@@ -430,7 +468,14 @@ public class Esp {
                 int fillH = (int) (h * ratio);
                 DrawableHelper.fill(ms, x1, minY + h - fillH, x2, minY + h, 0xFF000000 | Ui.mix(0xFF3030, 0x30FF30, ratio));
             }
-            if (c.espName && lEnt[i] != null) {
+            if (lEnt[i] instanceof ItemEntity) {
+                if (c.itemEspName) {
+                    ItemStack stack = ((ItemEntity) lEnt[i]).getStack();
+                    String s = stack.getName().getString() + (stack.getCount() > 1 ? " x" + stack.getCount() : "");
+                    int w = tr.getWidth(s);
+                    tr.drawWithShadow(ms, s, (float) ((minX + maxX) / 2.0 - w / 2.0), (float) (minY - 10), 0xFFFFFF);
+                }
+            } else if (c.espName && lEnt[i] != null) {
                 String s = lEnt[i].getName().getString() + " " + (int) Math.ceil(lHp[i]);
                 int w = tr.getWidth(s);
                 tr.drawWithShadow(ms, s, (float) ((minX + maxX) / 2.0 - w / 2.0), (float) (minY - 10), 0xFFFFFF);
