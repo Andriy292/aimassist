@@ -34,6 +34,7 @@ public class Features {
             if (!p.isCreative() && !p.isSpectator()) p.getAbilities().flying = false;
         }
         if (mc.currentScreen != null) return;
+        Bots.tick(mc);
 
         if (Mod.TOTEM.on) totem(mc, p);
         if (Mod.BAMBOO.on) bamboo(mc, p);

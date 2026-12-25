@@ -3,7 +3,9 @@ package com.example.sder;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -48,13 +50,31 @@ public class Visuals {
         }
         dead = !last.isAlive();
         if (!Mod.TARGETHUD.on) return;
-        int x = sw / 2 + 12, y = sh / 2 + 12;
+        int x = sw / 2 + 14, y = sh / 2 + 10;
         float k = Math.max(0, Math.min(1, last.getHealth() / last.getMaxHealth()));
-        Draw.round(c, x, y, x + 120, y + 34, 6, last.hurtTime > 0 ? 0xE0501820 : 0xD80E0B12);
-        c.drawTextWithShadow(mc.textRenderer, mc.textRenderer.trimToWidth(last.getName().getString(), 108), x + 6, y + 5, 0xFFFFFFFF);
-        c.drawTextWithShadow(mc.textRenderer, String.format("HP %.1f  Armor %d", last.getHealth(), last.getArmor()), x + 6, y + 16, 0xFFC8C8C8);
-        Draw.round(c, x + 6, y + 27, x + 6 + (int) (108 * k), y + 31, 2, 0xFFF06ACD);
+        shownHp += (k - shownHp) * 0.15f;      // полоска HP убывает плавно
+        Draw.round(c, x, y, x + 140, y + 46, 8, 0xE00E0B12);
+        var entry = last instanceof PlayerEntity ? mc.getNetworkHandler().getPlayerListEntry(last.getUuid()) : null;
+        if (entry != null) PlayerSkinDrawer.draw(c, entry.getSkinTextures(), x + 6, y + 7, 32);
+        else {
+            Draw.round(c, x + 6, y + 7, x + 38, y + 39, 6, 0xFF2A2430);
+            String first = last.getName().getString().isEmpty() ? "?" : last.getName().getString().substring(0, 1);
+            c.drawTextWithShadow(mc.textRenderer, first, x + 19, y + 19, 0xFFF06ACD);
+        }
+        if (last.hurtTime > 0) c.fill(x + 6, y + 7, x + 38, y + 39, 0x70FF2030);
+        c.drawTextWithShadow(mc.textRenderer, mc.textRenderer.trimToWidth(last.getName().getString(), 92), x + 44, y + 5, 0xFFFFFFFF);
+        int ix = x + 43;
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
+                EquipmentSlot.FEET, EquipmentSlot.MAINHAND}) {
+            var st = last.getEquippedStack(slot);
+            if (!st.isEmpty()) { c.drawItem(st, ix, y + 15); ix += 17; }
+        }
+        Draw.round(c, x + 44, y + 33, x + 134, y + 41, 3, 0xFF2A2430);
+        Draw.round(c, x + 44, y + 33, x + 44 + (int) (90 * shownHp), y + 41, 3, 0xFFF06ACD);
+        c.drawTextWithShadow(mc.textRenderer, String.format("%.1f", last.getHealth()), x + 76, y + 33, 0xFFFFFFFF);
     }
+
+    private static float shownHp = 1f;
 
     private static double[] project(Vec3d w) {
         Vec3d d = w.subtract(cam);
@@ -168,25 +188,18 @@ public class Visuals {
 
     private static void hud(DrawContext c, MinecraftClient mc) {
         java.util.List<String> parts = new java.util.ArrayList<>();
+        if (Mod.WATERMARK.on) {
+            double mx = mc.player.getX() - mc.player.lastX, mz = mc.player.getZ() - mc.player.lastZ;
+            pills(c, mc, java.util.List.of(mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ(),
+                    String.format("%.1f Bps", Math.hypot(mx, mz) * 20)), 20);
+        }
         if (Mod.WATERMARK.on) { parts.add("Sder alpha"); parts.add(mc.getSession().getUsername()); }
         if (Mod.FPS.on) parts.add(mc.getCurrentFps() + " Fps");
         if (Mod.PING.on) {
             var entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
             parts.add((entry == null ? 0 : entry.getLatency()) + " Ping");
         }
-        if (Mod.WATERMARK.on) parts.add(mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ());
-        if (!parts.isEmpty()) {
-            int total = -3;
-            for (String s : parts) total += mc.textRenderer.getWidth(s) + 21;
-            int x = (sw - total) / 2;
-            for (String s : parts) {
-                int w = mc.textRenderer.getWidth(s) + 18;
-                Draw.round(c, x, 3, x + w, 18, 5, 0xD00E0B12);
-                Draw.round(c, x + 5, 8, x + 10, 13, 2, Mod.WATERMARK.color(0));
-                c.drawTextWithShadow(mc.textRenderer, s, x + 13, 7, 0xFFF0F0F0);
-                x += w + 3;
-            }
-        }
+        pills(c, mc, parts, 3);
         if (Mod.KEYBINDS.on) {
             int y = 40;
             for (Mod m : Mod.values()) {
@@ -195,6 +208,20 @@ public class Visuals {
                 c.drawTextWithShadow(mc.textRenderer, m.title, 6, y, 0xFFF06ACD);
                 y += 13;
             }
+        }
+    }
+
+    private static void pills(DrawContext c, MinecraftClient mc, java.util.List<String> parts, int y) {
+        if (parts.isEmpty()) return;
+        int total = -3;
+        for (String s : parts) total += mc.textRenderer.getWidth(s) + 21;
+        int x = (sw - total) / 2;
+        for (String s : parts) {
+            int w = mc.textRenderer.getWidth(s) + 18;
+            Draw.round(c, x, y, x + w, y + 15, 5, 0xD00E0B12);
+            Draw.round(c, x + 5, y + 5, x + 10, y + 10, 2, Mod.WATERMARK.color(0));
+            c.drawTextWithShadow(mc.textRenderer, s, x + 13, y + 4, 0xFFF0F0F0);
+            x += w + 3;
         }
     }
 }

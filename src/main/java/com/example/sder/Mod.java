@@ -19,7 +19,7 @@ public enum Mod {
     FPS("World", "FPS Counter"), PING("World", "Ping Counter"),
     SPEED("Misc", "Speed", new Opt("Speed", 0.35, 0.2, 1)), FLY("Misc", "Fly"),
     HIGHJUMP("Misc", "High Jump", new Opt("Power", 0.65, 0.45, 1.5)), SAFEWALK("Misc", "Safe Walk"),
-    BRIDGE("Misc", "Auto Bridge"), ARMOR("Misc", "Auto Armor"), BAMBOO("Misc", "Auto Bamboo"), SPRINT("Misc", "Auto Sprint"),
+    BRIDGE("Misc", "Auto Bridge"), ORE("Misc", "Auto Ore", Opt.list("Ore", 0, "Diamond", "Iron", "Gold", "Coal", "Debris")), APPLE("Misc", "Auto Apple"), ARMOR("Misc", "Auto Armor"), BAMBOO("Misc", "Auto Bamboo"), SPRINT("Misc", "Auto Sprint"),
     SLOT("Settings", "Config Slot", new Opt("Slot", 1, 1, 5)), SAVE("Settings", "Save Slot"), LOAD("Settings", "Load Slot"),
     PLAYERS("Settings", "Target Players"), MOBS("Settings", "Target Mobs");
 
