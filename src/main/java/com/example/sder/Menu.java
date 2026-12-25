@@ -1,29 +1,47 @@
 package com.example.sder;
 
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
-import java.util.function.BooleanSupplier;
-
+/** Меню колонками. */
 public class Menu extends Screen {
+    private static final String[] TABS = {"Combat", "Visual", "Misc"};
+
     public Menu() { super(Text.literal("Sder alpha")); }
+
+    private int colW() { return Math.min(110, (width - 16) / TABS.length); }
+    private int left() { return (width - colW() * TABS.length) / 2; }
 
     @Override
     protected void init() {
-        toggle("Trigger Bot", height / 2 - 22, () -> Sder.triggerBot, () -> Sder.triggerBot = !Sder.triggerBot);
-        toggle("Auto Totem", height / 2 + 2, () -> Sder.autoTotem, () -> Sder.autoTotem = !Sder.autoTotem);
+        for (int c = 0; c < TABS.length; c++) {
+            int y = 40;
+            for (Mod m : Mod.values()) {
+                if (!m.tab.equals(TABS[c])) continue;
+                addDrawableChild(ButtonWidget.builder(label(m), b -> {
+                    m.flip();
+                    b.setMessage(label(m));
+                }).dimensions(left() + c * colW() + 2, y, colW() - 4, 18).build());
+                y += 20;
+            }
+        }
     }
 
-    private void toggle(String name, int y, BooleanSupplier on, Runnable flip) {
-        addDrawableChild(ButtonWidget.builder(label(name, on), b -> {
-            flip.run();
-            b.setMessage(label(name, on));
-        }).dimensions(width / 2 - 75, y, 150, 20).build());
+    private static Text label(Mod m) {
+        return Text.literal((m.on ? "§d" : "§7") + m.title);
     }
 
-    private static Text label(String name, BooleanSupplier on) {
-        return Text.literal(name + ": " + (on.getAsBoolean() ? "ON" : "OFF"));
+    @Override
+    public void render(DrawContext ctx, int mx, int my, float delta) {
+        for (int c = 0; c < TABS.length; c++) {
+            int x = left() + c * colW();
+            ctx.fill(x + 1, 22, x + colW() - 1, 40 + 7 * 20 + 4, 0xD80E0B12);
+        }
+        super.render(ctx, mx, my, delta);
+        for (int c = 0; c < TABS.length; c++)
+            ctx.drawTextWithShadow(textRenderer, TABS[c], left() + c * colW() + 7, 28, 0xFFFFFFFF);
     }
 
     @Override

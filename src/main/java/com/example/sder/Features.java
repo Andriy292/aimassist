@@ -1,0 +1,130 @@
+package com.example.sder;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.Items;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+
+public class Features {
+    private static int clickWait = 0;
+    private static boolean wasFly = false, sneaking = false;
+
+    public static void tick(MinecraftClient mc) {
+        ClientPlayerEntity p = mc.player;
+        if (Mod.FLY.on) {
+            p.getAbilities().flying = true;
+            wasFly = true;
+        } else if (wasFly) {
+            wasFly = false;
+            if (!p.isCreative() && !p.isSpectator()) p.getAbilities().flying = false;
+        }
+        if (mc.currentScreen != null) return;
+
+        if (Mod.TOTEM.on) totem(mc, p);
+        LivingEntity target = Mod.AIM.on || Mod.AURA.on ? find(mc, p) : null;
+        if (target != null) aim(p, target, Mod.AURA.on ? 1.0f : 0.25f);
+        if (Mod.AURA.on && target != null && p.getAttackCooldownProgress(0f) >= 0.95f
+                && p.squaredDistanceTo(target) <= 3.3 * 3.3) hit(mc, target);
+        else if (Mod.TRIGGER.on && p.getAttackCooldownProgress(0f) >= 0.95f
+                && mc.crosshairTarget instanceof EntityHitResult h
+                && h.getEntity() instanceof LivingEntity e && e.isAlive()) hit(mc, e);
+
+        if (clickWait > 0) clickWait--;
+        if (Mod.CLICKER.on && mc.options.attackKey.isPressed() && clickWait == 0
+                && mc.crosshairTarget instanceof EntityHitResult h2) {
+            hit(mc, h2.getEntity());
+            clickWait = 2;
+        }
+
+        boolean moving = mc.options.forwardKey.isPressed();
+        if (Mod.SPRINT.on && moving) p.setSprinting(true);
+        if (Mod.SPEED.on && moving && p.isOnGround()) {
+            double yaw = Math.toRadians(p.getYaw());
+            p.setVelocity(-Math.sin(yaw) * 0.35, p.getVelocity().y, Math.cos(yaw) * 0.35);
+        }
+        if (Mod.HIGHJUMP.on && p.isOnGround() && mc.options.jumpKey.isPressed()) {
+            Vec3d v = p.getVelocity();
+            p.setVelocity(v.x, 0.65, v.z);
+        }
+
+        // Safe Walk: приседаем у края
+        boolean edge = (Mod.SAFEWALK.on || Mod.BRIDGE.on) && p.isOnGround()
+                && mc.world.getBlockState(BlockPos.ofFloored(p.getX(), p.getY() - 0.5, p.getZ())).isAir();
+        if (edge) {
+            mc.options.sneakKey.setPressed(true);
+            sneaking = true;
+        } else if (sneaking) {
+            mc.options.sneakKey.setPressed(false);
+            sneaking = false;
+        }
+        if (Mod.BRIDGE.on) bridge(mc, p);
+    }
+
+    private static void hit(MinecraftClient mc, Entity e) {
+        mc.interactionManager.attackEntity(mc.player, e);
+        mc.player.swingHand(Hand.MAIN_HAND);
+    }
+
+    private static LivingEntity find(MinecraftClient mc, ClientPlayerEntity p) {
+        LivingEntity best = null;
+        double bestD = 4.5 * 4.5;
+        for (Entity e : mc.world.getEntities()) {
+            if (e == p || !(e instanceof LivingEntity l) || !l.isAlive()) continue;
+            boolean ok = Mod.PLAYERS.on && e instanceof PlayerEntity || Mod.MOBS.on && e instanceof MobEntity;
+            double d = p.squaredDistanceTo(e);
+            if (ok && d < bestD && p.canSee(e)) {
+                bestD = d;
+                best = l;
+            }
+        }
+        return best;
+    }
+
+    private static void aim(ClientPlayerEntity p, LivingEntity t, float k) {
+        Vec3d eye = p.getEyePos();
+        double dx = t.getX() - eye.x, dz = t.getZ() - eye.z;
+        double dy = t.getY() + t.getHeight() * 0.7 - eye.y;
+        float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90f;
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+        p.setYaw(p.getYaw() + MathHelper.wrapDegrees(yaw - p.getYaw()) * k);
+        p.setPitch(p.getPitch() + (pitch - p.getPitch()) * k);
+    }
+
+    private static void totem(MinecraftClient mc, ClientPlayerEntity p) {
+        if (p.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) return;
+        for (int i = 0; i < 36; i++) {
+            if (!p.getInventory().getStack(i).isOf(Items.TOTEM_OF_UNDYING)) continue;
+            mc.interactionManager.clickSlot(p.playerScreenHandler.syncId,
+                    i < 9 ? 36 + i : i, 40, SlotActionType.SWAP, p);
+            return;
+        }
+    }
+
+    /** Ставит блок под ногами, прицепляя к соседнему. */
+    private static void bridge(MinecraftClient mc, ClientPlayerEntity p) {
+        if (!(p.getMainHandStack().getItem() instanceof BlockItem)) return;
+        BlockPos under = BlockPos.ofFloored(p.getX(), p.getY() - 0.5, p.getZ());
+        if (!mc.world.getBlockState(under).isReplaceable()) return;
+        for (Direction d : Direction.values()) {
+            BlockPos side = under.offset(d);
+            if (mc.world.getBlockState(side).isReplaceable()) continue;
+            Direction face = d.getOpposite();
+            Vec3d at = Vec3d.ofCenter(side).add(face.getOffsetX() * 0.5, face.getOffsetY() * 0.5, face.getOffsetZ() * 0.5);
+            mc.interactionManager.interactBlock(p, Hand.MAIN_HAND, new BlockHitResult(at, face, side, false));
+            p.swingHand(Hand.MAIN_HAND);
+            return;
+        }
+    }
+}
