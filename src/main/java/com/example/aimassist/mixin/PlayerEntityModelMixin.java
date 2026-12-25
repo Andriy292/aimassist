@@ -39,12 +39,7 @@ public class PlayerEntityModelMixin {
         } else {
             m.head.pitch = r(Silent.pitch);
         }
-        m.hat.copyTransform(m.head);
-        m.jacket.copyTransform(m.body);
-        m.rightSleeve.copyTransform(m.rightArm);
-        m.leftSleeve.copyTransform(m.leftArm);
-        m.rightPants.copyTransform(m.rightLeg);
-        m.leftPants.copyTransform(m.leftLeg);
+        // в 1.21.2+ второй слой скина (hat/jacket/sleeve/pants) является дочерним и поворачивается автоматически
     }
 
     private static float r(float deg) { return deg * 0.017453292f; }

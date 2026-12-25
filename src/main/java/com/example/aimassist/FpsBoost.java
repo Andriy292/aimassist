@@ -3,13 +3,11 @@ package com.example.aimassist;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.GraphicsPreset;
 import net.minecraft.particle.ParticlesMode;
 
 /** FPS Boost: переключает тяжёлые настройки графики и возвращает их обратно при выключении. */
 public class FpsBoost {
     private static boolean applied = false;
-    private static GraphicsPreset gp;
     private static ParticlesMode pm;
     private static CloudRenderMode cr;
     private static boolean ao, shadows;
@@ -23,7 +21,6 @@ public class FpsBoost {
 
     private static void apply(MinecraftClient mc) {
         GameOptions o = mc.options;
-        gp = o.getPreset().getValue();
         pm = o.getParticles().getValue();
         cr = o.getCloudRenderMode().getValue();
         ao = o.getAo().getValue();
@@ -31,7 +28,6 @@ public class FpsBoost {
         blend = o.getBiomeBlendRadius().getValue();
         view = o.getViewDistance().getValue();
 
-        o.getPreset().setValue(GraphicsPreset.FAST);
         o.getParticles().setValue(ParticlesMode.MINIMAL);
         o.getCloudRenderMode().setValue(CloudRenderMode.OFF);
         o.getAo().setValue(false);
@@ -45,7 +41,6 @@ public class FpsBoost {
     public static void restore(MinecraftClient mc, boolean reload) {
         if (!applied || mc.options == null) return;
         GameOptions o = mc.options;
-        o.getPreset().setValue(gp);
         o.getParticles().setValue(pm);
         o.getCloudRenderMode().setValue(cr);
         o.getAo().setValue(ao);
