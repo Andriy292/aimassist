@@ -33,10 +33,11 @@ public class Features {
         if (mc.currentScreen != null) return;
 
         if (Mod.TOTEM.on) totem(mc, p);
+        if (Mod.BAMBOO.on) bamboo(mc, p);
         LivingEntity target = Mod.AIM.on || Mod.AURA.on ? find(mc, p) : null;
-        if (target != null) aim(p, target, Mod.AURA.on ? 1.0f : 0.25f);
+        if (target != null) aim(p, target, (float) (Mod.AURA.on ? Mod.AURA.opt(1) : Mod.AIM.opt(0)));
         if (Mod.AURA.on && target != null && p.getAttackCooldownProgress(0f) >= 0.95f
-                && p.squaredDistanceTo(target) <= 3.3 * 3.3) hit(mc, target);
+                && p.squaredDistanceTo(target) <= Mod.AURA.opt(0) * Mod.AURA.opt(0)) hit(mc, target);
         else if (Mod.TRIGGER.on && p.getAttackCooldownProgress(0f) >= 0.95f
                 && mc.crosshairTarget instanceof EntityHitResult h
                 && h.getEntity() instanceof LivingEntity e && e.isAlive()) hit(mc, e);
@@ -45,18 +46,18 @@ public class Features {
         if (Mod.CLICKER.on && mc.options.attackKey.isPressed() && clickWait == 0
                 && mc.crosshairTarget instanceof EntityHitResult h2) {
             hit(mc, h2.getEntity());
-            clickWait = 2;
+            clickWait = Math.max(1, (int) Math.round(20 / Mod.CLICKER.opt(0)));
         }
 
         boolean moving = mc.options.forwardKey.isPressed();
         if (Mod.SPRINT.on && moving) p.setSprinting(true);
         if (Mod.SPEED.on && moving && p.isOnGround()) {
             double yaw = Math.toRadians(p.getYaw());
-            p.setVelocity(-Math.sin(yaw) * 0.35, p.getVelocity().y, Math.cos(yaw) * 0.35);
+            p.setVelocity(-Math.sin(yaw) * Mod.SPEED.opt(0), p.getVelocity().y, Math.cos(yaw) * Mod.SPEED.opt(0));
         }
         if (Mod.HIGHJUMP.on && p.isOnGround() && mc.options.jumpKey.isPressed()) {
             Vec3d v = p.getVelocity();
-            p.setVelocity(v.x, 0.65, v.z);
+            p.setVelocity(v.x, Mod.HIGHJUMP.opt(0), v.z);
         }
 
         // Safe Walk: приседаем у края
@@ -72,6 +73,21 @@ public class Features {
         if (Mod.BRIDGE.on) bridge(mc, p);
     }
 
+    /** Бросает все взрывные зелья из хотбара под ноги, потом выключается. */
+    private static int potionWait = 0;
+    private static void bamboo(MinecraftClient mc, ClientPlayerEntity p) {
+        if (potionWait > 0) { potionWait--; return; }
+        for (int i = 0; i < 9; i++) {
+            if (!p.getInventory().getStack(i).isOf(Items.SPLASH_POTION)) continue;
+            p.setPitch(90f);
+            p.getInventory().setSelectedSlot(i);
+            mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
+            potionWait = 4;
+            return;
+        }
+        Mod.BAMBOO.flip();
+    }
+
     private static void hit(MinecraftClient mc, Entity e) {
         mc.interactionManager.attackEntity(mc.player, e);
         mc.player.swingHand(Hand.MAIN_HAND);
@@ -79,7 +95,8 @@ public class Features {
 
     private static LivingEntity find(MinecraftClient mc, ClientPlayerEntity p) {
         LivingEntity best = null;
-        double bestD = 4.5 * 4.5;
+        double range = Mod.AURA.on ? Mod.AURA.opt(0) + 1 : Mod.AIM.opt(1);
+        double bestD = range * range;
         for (Entity e : mc.world.getEntities()) {
             if (e == p || !(e instanceof LivingEntity l) || !l.isAlive()) continue;
             boolean ok = Mod.PLAYERS.on && e instanceof PlayerEntity || Mod.MOBS.on && e instanceof MobEntity;
