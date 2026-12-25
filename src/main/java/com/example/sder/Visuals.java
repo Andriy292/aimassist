@@ -115,7 +115,7 @@ public class Visuals {
             int n = 0;
             for (Entity e : mc.world.getEntities()) {
                 if (!(e instanceof LivingEntity l) || !l.isAlive() || e == p && !third) continue;
-                if (p.squaredDistanceTo(e) > 48 * 48 || n++ > 30) continue;
+                if (p.squaredDistanceTo(e) > 32 * 32 || n++ >= 10) continue;
                 boolean target = Mod.PLAYERS.on && e instanceof PlayerEntity || Mod.MOBS.on && e instanceof MobEntity;
                 Vec3d at = l.getLerpedPos(delta);
                 double h = l.getHeight(), w = l.getWidth();
@@ -158,10 +158,10 @@ public class Visuals {
 
     private static void hat(DrawContext c, Vec3d head) {
         Vec3d apex = head.add(0, 0.32, 0), prev = null;
-        for (int i = 0; i <= 24; i++) {
-            double a = Math.PI * 2 * i / 24;
+        for (int i = 0; i <= 10; i++) {
+            double a = Math.PI * 2 * i / 10;
             Vec3d rim = head.add(Math.cos(a) * 0.62, -0.04, Math.sin(a) * 0.62);
-            int color = Mod.HAT.color(i / 24f);
+            int color = Mod.HAT.color(i / 10f);
             line(c, apex, rim, color);
             if (prev != null) line(c, prev, rim, color);
             prev = rim;
@@ -169,17 +169,16 @@ public class Visuals {
     }
 
     private static void trail(DrawContext c, ClientPlayerEntity p, float delta, boolean third) {
-        if (System.currentTimeMillis() - trailAt > 50) {
+        if (System.currentTimeMillis() - trailAt > 120) {
             trailAt = System.currentTimeMillis();
             trail.addLast(p.getLerpedPos(delta));
-            while (trail.size() > Mod.TRAIL.opt(1)) trail.removeFirst();
+            while (trail.size() > Mod.TRAIL.opt(1) / 4) trail.removeFirst();
         }
         Vec3d prev = null;
         int i = 0;
         for (Vec3d v : trail) {
             if (prev != null && (third || v.squaredDistanceTo(p.getLerpedPos(delta)) > 1.5)) {
-                for (double off : new double[]{0.1, 1.0, 1.6})
-                    line(c, prev.add(0, off, 0), v.add(0, off, 0), Mod.TRAIL.color(i * 0.02f));
+                line(c, prev.add(0, 1.0, 0), v.add(0, 1.0, 0), Mod.TRAIL.color(i * 0.04f));
             }
             prev = v;
             i++;

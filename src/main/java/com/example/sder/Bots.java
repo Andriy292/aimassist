@@ -109,7 +109,7 @@ public class Bots {
     private static final Set<BlockPos> skip = new HashSet<>();
     private static BlockPos target, origin;
     private static Route path;
-    private static int node, stuck, fails, scanX = Integer.MIN_VALUE, collect;
+    private static int node, stuck, fails, scanX = Integer.MIN_VALUE, collect, pause;
     private static BlockPos found, broken;
     private static double foundD;
 
@@ -185,6 +185,7 @@ public class Bots {
 
     /** 4 чанка во все стороны, понемногу каждый тик. */
     private static void scan() {
+        if (pause > 0) { pause--; return; }
         int r = 64;
         if (scanX == Integer.MIN_VALUE) {
             scanX = -r;
@@ -194,7 +195,7 @@ public class Bots {
             say("Auto Ore: ищу руду...");
         }
         BlockPos.Mutable m = new BlockPos.Mutable();
-        for (int k = 0; k < 4 && scanX <= r; k++, scanX++)
+        for (int k = 0; k < 1 && scanX <= r; k++, scanX++)
             for (int dy = -32; dy <= 32; dy++)
                 for (int dz = -r; dz <= r; dz++) {
                     m.set(origin.getX() + scanX, origin.getY() + dy, origin.getZ() + dz);
@@ -205,6 +206,7 @@ public class Bots {
         if (scanX > r) {
             scanX = Integer.MIN_VALUE;
             target = found;
+            if (found == null) pause = 200;   // не сканировать без остановки
             path = null;
             fails = 0;
         }
