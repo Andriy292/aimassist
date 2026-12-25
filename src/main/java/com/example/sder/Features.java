@@ -3,6 +3,9 @@ package com.example.sder;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -35,9 +38,15 @@ public class Features {
         if (Mod.TOTEM.on) totem(mc, p);
         if (Mod.BAMBOO.on) bamboo(mc, p);
         LivingEntity target = Mod.AIM.on || Mod.AURA.on ? find(mc, p) : null;
-        if (target != null) aim(p, target, (float) (Mod.AURA.on ? Mod.AURA.opt(1) : Mod.AIM.opt(0)));
-        if (Mod.AURA.on && target != null && p.getAttackCooldownProgress(0f) >= 0.95f
-                && p.squaredDistanceTo(target) <= Mod.AURA.opt(0) * Mod.AURA.opt(0)) hit(mc, target);
+        boolean body = Mod.AURA.on && Mod.AURA.opt(3) == 0;
+        if (target != null && !body) aim(p, target, (float) (Mod.AURA.on ? Mod.AURA.opt(1) : Mod.AIM.opt(0)));
+        if (Mod.ARMOR.on) armor(mc, p);
+        if (auraWait > 0) auraWait--;
+        if (Mod.AURA.on && target != null && ready(p, target)) {
+            if (body) look(p, target);
+            hit(mc, target);
+            if (body) sendLook(p, p.getYaw(), p.getPitch());
+        }
         else if (Mod.TRIGGER.on && p.getAttackCooldownProgress(0f) >= 0.95f
                 && mc.crosshairTarget instanceof EntityHitResult h
                 && h.getEntity() instanceof LivingEntity e && e.isAlive()) hit(mc, e);
@@ -88,7 +97,59 @@ public class Features {
         Mod.BAMBOO.flip();
     }
 
+    private static int auraWait = 0;
+
+    /** Режимы удара: 0 = 1.8 спам, 1 = по кулдауну, 2 = криты в прыжке, 3 = комбо издалека. */
+    private static boolean ready(ClientPlayerEntity p, LivingEntity t) {
+        double range = Mod.AURA.opt(0);
+        if (p.squaredDistanceTo(t) > range * range) return false;
+        int mode = (int) Mod.AURA.opt(2);
+        if (mode == 0) {
+            if (auraWait > 0) return false;
+            auraWait = 2;
+            return true;
+        }
+        float cd = p.getAttackCooldownProgress(0f);
+        if (mode == 2) {
+            if (p.isOnGround()) { if (cd > 0.8f) p.jump(); return false; }
+            return cd >= 0.95f && p.getVelocity().y < 0;
+        }
+        if (mode == 3) return cd >= 0.95f && t.hurtTime == 0;
+        return cd >= 0.95f;
+    }
+
+    /** Поворот только для сервера: камера остаётся где была. */
+    private static void look(ClientPlayerEntity p, LivingEntity t) {
+        Vec3d eye = p.getEyePos();
+        double dx = t.getX() - eye.x, dz = t.getZ() - eye.z, dy = t.getY() + t.getHeight() * 0.55 - eye.y;
+        float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90f;
+        sendLook(p, yaw, (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
+        p.setBodyYaw(yaw);
+        p.setHeadYaw(yaw);
+    }
+
+    private static void sendLook(ClientPlayerEntity p, float yaw, float pitch) {
+        p.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(yaw, pitch, p.isOnGround(), p.horizontalCollision));
+    }
+
+    /** Надевает броню только в пустые слоты. */
+    private static int armorWait = 0;
+    private static void armor(MinecraftClient mc, ClientPlayerEntity p) {
+        if (armorWait > 0) { armorWait--; return; }
+        for (int i = 0; i < 36; i++) {
+            ItemStack st = p.getInventory().getStack(i);
+            if (st.isEmpty()) continue;
+            EquipmentSlot slot = p.getPreferredEquipmentSlot(st);
+            if (slot.getType() != EquipmentSlot.Type.HUMANOID_ARMOR || !p.getEquippedStack(slot).isEmpty()) continue;
+            mc.interactionManager.clickSlot(p.playerScreenHandler.syncId,
+                    i < 9 ? 36 + i : i, 0, SlotActionType.QUICK_MOVE, p);
+            armorWait = 5;
+            return;
+        }
+    }
+
     private static void hit(MinecraftClient mc, Entity e) {
+        Visuals.onHit(e);
         mc.interactionManager.attackEntity(mc.player, e);
         mc.player.swingHand(Hand.MAIN_HAND);
     }

@@ -7,6 +7,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayDeque;
@@ -18,6 +20,41 @@ public class Visuals {
     private static int sw, sh;
     private static final ArrayDeque<Vec3d> trail = new ArrayDeque<>();
     private static long trailAt = 0;
+
+    private static LivingEntity last;
+    private static long lastAt = 0;
+
+    /** Вызывается перед ударом: звук и цель для Target HUD. */
+    public static void onHit(Entity e) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (!(e instanceof LivingEntity l)) return;
+        last = l;
+        lastAt = System.currentTimeMillis();
+        if (!Mod.HITSOUND.on) return;
+        int s = (int) Mod.HITSOUND.opt(0);
+        mc.player.playSound(s == 0 ? SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP
+                : s == 1 ? SoundEvents.ENTITY_ARROW_HIT_PLAYER : SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), 0.7f, 1.3f);
+    }
+
+    private static boolean dead = false;
+    private static void targetStuff(DrawContext c, MinecraftClient mc) {
+        if (last == null || System.currentTimeMillis() - lastAt > 3000) return;
+        if (!last.isAlive() && !dead && Mod.KILLFX.on) {
+            int k = (int) Mod.KILLFX.opt(0);
+            var type = k == 0 ? ParticleTypes.FLAME : k == 1 ? ParticleTypes.HEART : ParticleTypes.TOTEM_OF_UNDYING;
+            for (int i = 0; i < 30; i++)
+                mc.world.addParticleClient(type, false, false, last.getX() + Math.random() - 0.5, last.getY() + Math.random() * 2,
+                        last.getZ() + Math.random() - 0.5, 0, 0.1, 0);
+        }
+        dead = !last.isAlive();
+        if (!Mod.TARGETHUD.on) return;
+        int x = sw / 2 + 12, y = sh / 2 + 12;
+        float k = Math.max(0, Math.min(1, last.getHealth() / last.getMaxHealth()));
+        Draw.round(c, x, y, x + 120, y + 34, 6, last.hurtTime > 0 ? 0xE0501820 : 0xD80E0B12);
+        c.drawTextWithShadow(mc.textRenderer, mc.textRenderer.trimToWidth(last.getName().getString(), 108), x + 6, y + 5, 0xFFFFFFFF);
+        c.drawTextWithShadow(mc.textRenderer, String.format("HP %.1f  Armor %d", last.getHealth(), last.getArmor()), x + 6, y + 16, 0xFFC8C8C8);
+        Draw.round(c, x + 6, y + 27, x + 6 + (int) (108 * k), y + 31, 2, 0xFFF06ACD);
+    }
 
     private static double[] project(Vec3d w) {
         Vec3d d = w.subtract(cam);
@@ -70,6 +107,7 @@ public class Visuals {
         }
         if (Mod.TRAIL.on) trail(c, p, delta, third);
         hud(c, mc);
+        targetStuff(c, mc);
     }
 
     private static void box(DrawContext c, Vec3d at, double h, double w, int color) {
@@ -129,9 +167,15 @@ public class Visuals {
     }
 
     private static void hud(DrawContext c, MinecraftClient mc) {
-        if (Mod.WATERMARK.on) {
-            String[] parts = {"Sder alpha", mc.getSession().getUsername(), mc.getCurrentFps() + " Fps",
-                    mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ()};
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (Mod.WATERMARK.on) { parts.add("Sder alpha"); parts.add(mc.getSession().getUsername()); }
+        if (Mod.FPS.on) parts.add(mc.getCurrentFps() + " Fps");
+        if (Mod.PING.on) {
+            var entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+            parts.add((entry == null ? 0 : entry.getLatency()) + " Ping");
+        }
+        if (Mod.WATERMARK.on) parts.add(mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ());
+        if (!parts.isEmpty()) {
             int total = -3;
             for (String s : parts) total += mc.textRenderer.getWidth(s) + 21;
             int x = (sw - total) / 2;

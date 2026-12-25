@@ -75,9 +75,10 @@ public class Menu extends Screen {
             return;
         }
         Draw.round(c, r.x, r.y, r.x + r.w, r.y + 16, 4, 0xC0141018);
-        if (r.o.isColor) {
-            text(c, "Color", r.x + 4, r.y + 4, 30, 0xFFE0E0E0);
-            text(c, Colors.NAMES[(int) r.o.v], r.x + r.w - 46, r.y + 4, 44, Colors.get((int) r.o.v, 0));
+        if (r.o.values != null) {
+            text(c, r.o.name, r.x + 4, r.y + 4, 30, 0xFFE0E0E0);
+            text(c, r.o.values[(int) r.o.v], r.x + r.w - 48, r.y + 4, 46,
+                    r.o.isColor ? Colors.get((int) r.o.v, 0) : 0xFFFFB0E8);
         } else {
             double k = (r.o.v - r.o.min) / (r.o.max - r.o.min);
             Draw.round(c, r.x, r.y, r.x + (int) Math.max(4, r.w * k), r.y + 16, 4, 0x90F06ACD);
@@ -110,7 +111,7 @@ public class Menu extends Screen {
     @Override
     public boolean mouseDragged(Click click, double dx, double dy) {
         double x = click.x() / ui, y = click.y() / ui;
-        if (slide == null && !moved && press != null && press.o != null && !press.o.isColor
+        if (slide == null && !moved && press != null && press.o != null && press.o.values == null
                 && Math.abs(x - startX) > 3 && Math.abs(x - startX) > Math.abs(y - startY)) slide = press;
         if (slide != null) { slide(slide, x); return true; }
         if (Math.abs(y - startY) > 4) moved = true;
@@ -126,8 +127,9 @@ public class Menu extends Screen {
             if (press.o == null) {
                 if (press.m.opts.length > 0 && x > press.x + press.w - 20) press.m.open = !press.m.open;
                 else press.m.flip();
-            } else if (press.o.isColor) press.o.v = ((int) press.o.v + 1) % Colors.NAMES.length;
+            } else if (press.o.values != null) press.o.v = ((int) press.o.v + 1) % press.o.values.length;
             else slide(press, x);
+            if (press.o != null && press.m == Mod.SLOT) press.o.v = Math.round(press.o.v);
         }
         press = slide = null;
         Mod.save();
