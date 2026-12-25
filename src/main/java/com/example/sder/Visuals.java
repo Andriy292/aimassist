@@ -1,6 +1,9 @@
 package com.example.sder;
 
+import com.example.sder.mixin.CameraAccessor;
+import com.example.sder.mixin.GameRendererInvoker;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.gui.PlayerSkinDrawer;
@@ -32,6 +35,13 @@ public class Visuals {
         if (!(e instanceof LivingEntity l)) return;
         last = l;
         lastAt = System.currentTimeMillis();
+        if (Mod.HITFX.on) {
+            int t = (int) Mod.HITFX.opt(0);
+            var type = t == 0 ? ParticleTypes.CRIT : t == 1 ? ParticleTypes.ENCHANTED_HIT : ParticleTypes.HEART;
+            for (int i = 0; i < (int) Mod.HITFX.opt(1); i++)
+                mc.world.addParticleClient(type, false, false, l.getX(), l.getY() + l.getHeight() * 0.6, l.getZ(),
+                        Math.random() - 0.5, Math.random() * 0.5, Math.random() - 0.5);
+        }
         if (!Mod.HITSOUND.on) return;
         int s = (int) Mod.HITSOUND.opt(0);
         mc.player.playSound(s == 0 ? SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP
@@ -40,7 +50,8 @@ public class Visuals {
 
     private static boolean dead = false;
     private static void targetStuff(DrawContext c, MinecraftClient mc) {
-        if (last == null || System.currentTimeMillis() - lastAt > 3000) return;
+        long age = System.currentTimeMillis() - lastAt;
+        if (last == null || age > 3000) { appear = 0; return; }
         if (!last.isAlive() && !dead && Mod.KILLFX.on) {
             int k = (int) Mod.KILLFX.opt(0);
             var type = k == 0 ? ParticleTypes.FLAME : k == 1 ? ParticleTypes.HEART : ParticleTypes.TOTEM_OF_UNDYING;
@@ -50,10 +61,14 @@ public class Visuals {
         }
         dead = !last.isAlive();
         if (!Mod.TARGETHUD.on) return;
-        int x = sw / 2 + 14, y = sh / 2 + 10;
+        float goal = age > 2500 || !last.isAlive() ? 0f : 1f;
+        appear += (goal - appear) * 0.12f;
+        if (appear < 0.05f) return;
+        int slide = (int) ((1 - appear) * 40);
+        int x = Mod.TARGETHUD.opt(0) == 0 ? sw / 2 - 154 - slide : sw / 2 + 14 + slide, y = sh / 2 + 10;
         float k = Math.max(0, Math.min(1, last.getHealth() / last.getMaxHealth()));
         shownHp += (k - shownHp) * 0.15f;      // полоска HP убывает плавно
-        Draw.round(c, x, y, x + 140, y + 46, 8, 0xE00E0B12);
+        Draw.round(c, x, y, x + 140, y + 46, 8, ((int) (0xE0 * appear) << 24) | 0x0E0B12);
         var entry = last instanceof PlayerEntity ? mc.getNetworkHandler().getPlayerListEntry(last.getUuid()) : null;
         if (entry != null) PlayerSkinDrawer.draw(c, entry.getSkinTextures(), x + 6, y + 7, 32);
         else {
@@ -74,7 +89,76 @@ public class Visuals {
         c.drawTextWithShadow(mc.textRenderer, String.format("%.1f", last.getHealth()), x + 76, y + 33, 0xFFFFFFFF);
     }
 
-    private static float shownHp = 1f;
+    private static float shownHp = 1f, appear = 0f;
+
+    private static void nametag(DrawContext c, MinecraftClient mc, LivingEntity l, int cx, int y) {
+        var held = l.getMainHandStack();
+        String s = l.getName().getString() + " " + Math.round(l.getHealth()) + "hp";
+        int w = mc.textRenderer.getWidth(s);
+        c.fill(cx - w / 2 - 3, y - 12, cx + w / 2 + 3, y - 1, 0xB0000000);
+        c.drawTextWithShadow(mc.textRenderer, s, cx - w / 2, y - 10, 0xFFFFFFFF);
+        java.util.List<net.minecraft.item.ItemStack> items = new java.util.ArrayList<>();
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND})
+            if (!l.getEquippedStack(slot).isEmpty()) items.add(l.getEquippedStack(slot));
+        int x = cx - items.size() * 9;
+        for (var st : items) {
+            c.drawItem(st, x, y - 30);
+            if (st.isDamageable()) {
+                int left = 100 * (st.getMaxDamage() - st.getDamage()) / st.getMaxDamage();
+                c.drawTextWithShadow(mc.textRenderer, "" + left, x + 2, y - 39, left > 30 ? 0xFF80FF80 : 0xFFFF6060);
+            }
+            x += 18;
+        }
+        var effects = l.getStatusEffects();   // сервер передаёт чужие эффекты не всегда
+        if (!effects.isEmpty()) {
+            String e = effects.iterator().next().getEffectType().value().getName().getString();
+            c.drawTextWithShadow(mc.textRenderer, e, cx - mc.textRenderer.getWidth(e) / 2, y - 48, 0xFFC080FF);
+        }
+        if (!held.isEmpty() && l.squaredDistanceTo(mc.player) < 100) {
+            String n = held.getName().getString();
+            c.drawTextWithShadow(mc.textRenderer, n, cx - mc.textRenderer.getWidth(n) / 2, y + 1, 0xFFD0D0D0);
+        }
+    }
+
+    /** Радар справа сверху: игроки точками, верх радара = куда ты смотришь. */
+    private static void radar(DrawContext c, MinecraftClient mc, ClientPlayerEntity p) {
+        int size = 70, x = sw - size - 4, y = 40, cx = x + size / 2, cy = y + size / 2;
+        Draw.round(c, x, y, x + size, y + size, 8, 0xC00E0B12);
+        c.fill(cx, y + 4, cx + 1, y + size - 4, 0x40FFFFFF);
+        c.fill(x + 4, cy, x + size - 4, cy + 1, 0x40FFFFFF);
+        c.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFFFFFFFF);
+        double yaw = Math.toRadians(p.getYaw());
+        for (PlayerEntity o : mc.world.getPlayers()) {
+            if (o == p) continue;
+            double dx = o.getX() - p.getX(), dz = o.getZ() - p.getZ();
+            double rx = -dx * Math.cos(yaw) - dz * Math.sin(yaw), rf = -dx * Math.sin(yaw) + dz * Math.cos(yaw);
+            if (Math.abs(rx) > 48 || Math.abs(rf) > 48) continue;
+            int px = cx + (int) (rx / 48 * (size / 2 - 3)), py = cy - (int) (rf / 48 * (size / 2 - 3));
+            c.fill(px - 1, py - 1, px + 2, py + 2, 0xFFFF4060);
+        }
+    }
+
+    private static final java.util.ArrayList<Object[]> rings = new java.util.ArrayList<>();
+    private static boolean wasGround = true;
+
+    private static void jumpRings(DrawContext c, ClientPlayerEntity p) {
+        if (Mod.JUMPFX.on && wasGround && !p.isOnGround() && p.getVelocity().y > 0.2)
+            rings.add(new Object[]{new Vec3d(p.getX(), p.getY(), p.getZ()), System.currentTimeMillis()});
+        wasGround = p.isOnGround();
+        rings.removeIf(r -> System.currentTimeMillis() - (Long) r[1] > 700);
+        for (Object[] r : rings) {
+            double rad = 0.3 + (System.currentTimeMillis() - (Long) r[1]) / 500.0;
+            Vec3d at = (Vec3d) r[0], prev = null;
+            for (int i = 0; i <= 14; i++) {
+                double a = Math.PI * 2 * i / 14;
+                Vec3d v = at.add(Math.cos(a) * rad, 0.05, Math.sin(a) * rad);
+                if (prev != null) line(c, prev, v, Mod.JUMPFX.color(i / 14f));
+                prev = v;
+            }
+        }
+    }
+
 
     private static double[] project(Vec3d w) {
         Vec3d d = w.subtract(cam);
@@ -95,23 +179,22 @@ public class Visuals {
         sw = c.getScaledWindowWidth();
         sh = c.getScaledWindowHeight();
 
-        // камера (в режиме F5 считаем её в 4 блоках позади или впереди)
-        double yaw = Math.toRadians(p.getYaw()), pitch = Math.toRadians(p.getPitch());
+        Features.frame(mc);
+        // берём настоящую камеру и FOV игры, чтобы ESP не плавал
+        var camera = mc.gameRenderer.getCamera();
+        CameraAccessor ca = (CameraAccessor) camera;
+        double yaw = Math.toRadians(ca.sder$yaw()), pitch = Math.toRadians(ca.sder$pitch());
         fwd = new Vec3d(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
         right = new Vec3d(-Math.cos(yaw), 0, -Math.sin(yaw));
         up = right.crossProduct(fwd);
-        cam = p.getCameraPosVec(delta);
+        cam = ca.sder$pos();
         boolean third = !mc.options.getPerspective().isFirstPerson();
-        if (third) {
-            if (mc.options.getPerspective().isFrontView()) {
-                cam = cam.add(fwd.multiply(4));
-                fwd = fwd.multiply(-1);
-                right = right.multiply(-1);
-            } else cam = cam.subtract(fwd.multiply(4));
-        }
-        scale = sh / (2 * Math.tan(Math.toRadians(mc.options.getFov().getValue()) / 2));
+        float fov = ((GameRendererInvoker) mc.gameRenderer).sder$fov(camera, delta, true);
+        scale = sh / (2 * Math.tan(Math.toRadians(fov) / 2));
+        boolean esp = Mod.ESP.on || Mod.SKELETON.on || Mod.LINES.on || Mod.NAMETAG.on || Mod.HPBAR.on;
+        if (esp && mc.options.getBobView().getValue()) mc.options.getBobView().setValue(false);
 
-        if (Mod.ESP.on || Mod.SKELETON.on || Mod.HAT.on) {
+        if (esp || Mod.HAT.on) {
             int n = 0;
             for (Entity e : mc.world.getEntities()) {
                 if (!(e instanceof LivingEntity l) || !l.isAlive() || e == p && !third) continue;
@@ -122,10 +205,23 @@ public class Visuals {
                 if (Mod.HAT.on && e instanceof PlayerEntity) hat(c, at.add(0, h, 0));
                 if (!target || e == p) continue;
                 if (Mod.ESP.on) box(c, at, h, w, Mod.ESP.color(0));
-                if (Mod.SKELETON.on) skeleton(c, l, at, h, w, Mod.SKELETON.color(0));
+                if (Mod.SKELETON.on) skeleton(c, l, at, h, w, delta, Mod.SKELETON.color(0));
+                double[] top = project(at.add(0, h + 0.25, 0)), feet = project(at);
+                if (top == null || feet == null) continue;
+                if (Mod.LINES.on) Draw.line(c, sw / 2.0, sh - 2, feet[0], feet[1], Mod.LINES.color(0));
+                if (Mod.HPBAR.on) {
+                    double z = at.subtract(cam).dotProduct(fwd), half = w * 0.65 * scale / z;
+                    int x = (int) (top[0] - half) - 5, y1 = (int) top[1], y2 = (int) feet[1];
+                    float k = Math.max(0, Math.min(1, l.getHealth() / l.getMaxHealth()));
+                    c.fill(x, y1, x + 3, y2, 0xC0000000);
+                    c.fill(x, y2 - (int) ((y2 - y1) * k), x + 3, y2, k > 0.5f ? 0xFF40FF60 : k > 0.25f ? 0xFFFFE030 : 0xFFFF4040);
+                }
+                if (Mod.NAMETAG.on) nametag(c, mc, l, (int) top[0], (int) top[1]);
             }
         }
         if (Mod.TRAIL.on) trail(c, p, delta, third);
+        jumpRings(c, p);
+        if (Mod.RADAR.on) radar(c, mc, p);
         hud(c, mc);
         targetStuff(c, mc);
     }
@@ -141,8 +237,8 @@ public class Visuals {
         Draw.line(c, x + half, top[1], x + half, bot[1], color);
     }
 
-    private static void skeleton(DrawContext c, LivingEntity e, Vec3d at, double h, double w, int color) {
-        double yaw = Math.toRadians(e.bodyYaw);
+    private static void skeleton(DrawContext c, LivingEntity e, Vec3d at, double h, double w, float delta, int color) {
+        double yaw = Math.toRadians(MathHelper.lerpAngleDegrees(delta, e.lastBodyYaw, e.bodyYaw));
         Vec3d side = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw));
         Vec3d hip = at.add(0, h * 0.4, 0), neck = at.add(0, h * 0.75, 0);
         Vec3d sh2 = side.multiply(w * 0.55), leg = side.multiply(w * 0.2);

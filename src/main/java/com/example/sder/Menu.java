@@ -26,6 +26,11 @@ public class Menu extends Screen {
     private Row press, slide;
     private double startX, startY, lastY;
     private boolean moved;
+    private final long openedAt = System.currentTimeMillis();
+    private long closingAt = 0;
+
+    @Override
+    public void close() { if (closingAt == 0) closingAt = System.currentTimeMillis(); }
 
     public Menu() { super(Text.literal("Sder alpha")); }
 
@@ -40,7 +45,12 @@ public class Menu extends Screen {
         panelH = Math.min(vh - 30, 260);
         left = (vw - total) / 2;
         top = (vh - panelH) / 2;
+        long now = System.currentTimeMillis();
+        if (closingAt != 0 && now - closingAt > 160) { super.close(); return; }
+        float a = closingAt == 0 ? Math.min(1f, (now - openedAt) / 200f) : 1f - (now - closingAt) / 160f;
+        a = 1 - (1 - a) * (1 - a);
         c.getMatrices().pushMatrix();
+        c.getMatrices().translate(0, (1 - a) * height * 0.6f);   // выезжает снизу
         c.getMatrices().scale(ui, ui);
         rows.clear();
         for (int t = 0; t < 5; t++) {

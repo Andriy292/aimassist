@@ -40,7 +40,10 @@ public class Features {
         if (Mod.BAMBOO.on) bamboo(mc, p);
         LivingEntity target = Mod.AIM.on || Mod.AURA.on ? find(mc, p) : null;
         boolean body = Mod.AURA.on && Mod.AURA.opt(3) == 0;
-        if (target != null && !body) aim(p, target, (float) (Mod.AURA.on ? Mod.AURA.opt(1) : Mod.AIM.opt(0)));
+        boolean old = Mod.AIM.opt(2) == 1;
+        smooth = !body && !old ? target : null;   // плавный режим крутит камеру каждый кадр
+        if (target != null && !body && old) aim(p, target, (float) (Mod.AURA.on ? Mod.AURA.opt(1) : Mod.AIM.opt(0)));
+        if (Mod.ELYTRA.on) elytra(mc, p);
         if (Mod.ARMOR.on) armor(mc, p);
         if (auraWait > 0) auraWait--;
         if (Mod.AURA.on && target != null && ready(p, target)) {
@@ -98,7 +101,49 @@ public class Features {
         Mod.BAMBOO.flip();
     }
 
-    private static int auraWait = 0;
+    private static int auraWait = 0, rocketWait = 0;
+    private static LivingEntity smooth;
+    private static long frameAt = System.nanoTime();
+
+    /** Вызывается каждый кадр. */
+    public static void frame(MinecraftClient mc) {
+        long now = System.nanoTime();
+        float ticks = Math.min(3f, (now - frameAt) / 50_000_000f);
+        frameAt = now;
+        if (smooth == null || !smooth.isAlive() || mc.currentScreen != null || !(Mod.AIM.on || Mod.AURA.on)) return;
+        double k = Math.min(0.95, Mod.AURA.on ? Mod.AURA.opt(1) : Mod.AIM.opt(0));
+        aim(mc.player, smooth, (float) (1 - Math.pow(1 - k, ticks)));
+    }
+
+    /** Летит за ближайшим игроком на элитрах, запускает фейерверки и бьёт. */
+    private static void elytra(MinecraftClient mc, ClientPlayerEntity p) {
+        if (rocketWait > 0) rocketWait--;
+        if (!p.isGliding()) return;
+        PlayerEntity best = null;
+        for (PlayerEntity o : mc.world.getPlayers()) {
+            if (o == p || !o.isAlive() || p.squaredDistanceTo(o) > 80 * 80) continue;
+            if (best == null || p.squaredDistanceTo(o) < p.squaredDistanceTo(best)) best = o;
+        }
+        if (best == null) return;
+        smooth = null;
+        aim(p, best, 0.35f);
+        double d = p.squaredDistanceTo(best);
+        if (d < 3.5 * 3.5 && p.getAttackCooldownProgress(0f) >= 0.95f) hit(mc, best);
+        if (d > 8 * 8 && rocketWait == 0) {
+            if (p.getOffHandStack().isOf(Items.FIREWORK_ROCKET)) {
+                mc.interactionManager.interactItem(p, Hand.OFF_HAND);
+                rocketWait = 40;
+            } else for (int i = 0; i < 9; i++) {
+                if (!p.getInventory().getStack(i).isOf(Items.FIREWORK_ROCKET)) continue;
+                int was = p.getInventory().getSelectedSlot();
+                p.getInventory().setSelectedSlot(i);
+                mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
+                p.getInventory().setSelectedSlot(was);
+                rocketWait = 40;
+                break;
+            }
+        }
+    }
 
     /** Режимы удара: 0 = 1.8 спам, 1 = по кулдауну, 2 = криты в прыжке, 3 = комбо издалека. */
     private static boolean ready(ClientPlayerEntity p, LivingEntity t) {
