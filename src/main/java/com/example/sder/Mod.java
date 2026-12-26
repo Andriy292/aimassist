@@ -9,7 +9,7 @@ public enum Mod {
     AURA("Combat", "Attack Aura", new Opt("Range", 3.2, 1, 6), new Opt("Speed", 1, 0.1, 1),
             Opt.list("Mode", 1, "1.8 Spam", "1.9", "Crits", "Combo"), Opt.list("Look", 0, "Body", "Camera")),
     AIM("Combat", "Aim Assist", new Opt("Speed", 0.25, 0.05, 1), new Opt("Range", 4.5, 2, 6), Opt.list("Camera", 0, "Smooth", "Old")),
-    ELYTRA("Combat", "Elytra Target"),
+    ELYTRA("Combat", "Elytra Target"), MACE("Combat", "Aura Mace", new Opt("Range", 5, 3, 8)),
     TRIGGER("Combat", "Trigger Bot"), CLICKER("Combat", "Auto Clicker", new Opt("CPS", 10, 1, 20)),
     TOTEM("Combat", "Auto Totem"),
     ESP("Visual", "ESP Box", Opt.color(2)), SKELETON("Visual", "ESP Skeleton", Opt.color(1)),

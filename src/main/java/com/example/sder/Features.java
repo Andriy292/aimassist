@@ -46,11 +46,11 @@ public class Features {
         if (Mod.ELYTRA.on) elytra(mc, p);
         if (Mod.ARMOR.on) armor(mc, p);
         if (auraWait > 0) auraWait--;
-        if (Mod.AURA.on && target != null && ready(p, target)) {
-            if (body) look(p, target);
-            hit(mc, target);
-            if (body) sendLook(p, p.getYaw(), p.getPitch());
-        }
+        if (Mod.MACE.on && mace(mc, p)) { smooth = null; return; }   // идёт комбо булавой
+        boolean aimed = true;
+        if (body && target != null) aimed = turnBody(p, target);   // поворачиваемся каждый тик
+        else bodyActive = false;
+        if (Mod.AURA.on && target != null && aimed && ready(p, target)) hit(mc, target);
         else if (Mod.TRIGGER.on && p.getAttackCooldownProgress(0f) >= 0.95f
                 && mc.crosshairTarget instanceof EntityHitResult h
                 && h.getEntity() instanceof LivingEntity e && e.isAlive()) hit(mc, e);
@@ -164,14 +164,83 @@ public class Features {
         return cd >= 0.95f;
     }
 
-    /** Поворот только для сервера: камера остаётся где была. */
-    private static void look(ClientPlayerEntity p, LivingEntity t) {
+    private static int maceTicks = 0, maceWait = 0;
+
+    private static int hotbarSlot(ClientPlayerEntity p, net.minecraft.item.Item item) {
+        for (int i = 0; i < 9; i++) if (p.getInventory().getStack(i).isOf(item)) return i;
+        return -1;
+    }
+
+    /** Шар ветра под ноги + прыжок, потом удар булавой в падении. true = комбо идёт. */
+    private static boolean mace(MinecraftClient mc, ClientPlayerEntity p) {
+        double range = Mod.MACE.opt(0);
+        LivingEntity t = null;
+        double best = (range + 3) * (range + 3);
+        for (Entity e : mc.world.getEntities()) {
+            if (e == p || !(e instanceof LivingEntity l) || !l.isAlive()) continue;
+            boolean ok = Mod.PLAYERS.on && e instanceof PlayerEntity || Mod.MOBS.on && e instanceof MobEntity;
+            double d = p.squaredDistanceTo(e);
+            if (ok && d < best && p.canSee(e)) { best = d; t = l; }
+        }
+        if (maceWait > 0) maceWait--;
+        int mace = hotbarSlot(p, Items.MACE);
+        if (t == null || mace < 0) { maceTicks = 0; return false; }
+
+        if (maceTicks == 0) {                       // старт: бросаем шар и прыгаем
+            int charge = hotbarSlot(p, Items.WIND_CHARGE);
+            if (charge < 0 || maceWait > 0 || !p.isOnGround() || best > range * range) return false;
+            float pitch = p.getPitch();
+            p.getInventory().setSelectedSlot(charge);
+            p.setPitch(90f);                        // на один миг смотрим вниз только для броска
+            mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
+            p.setPitch(pitch);
+            p.jump();
+            maceTicks = 1;
+            return true;
+        }
+
+        maceTicks++;
+        p.getInventory().setSelectedSlot(mace);     // достаём булаву
+        turnBody(p, t);
+        double dx = t.getX() - p.getX(), dz = t.getZ() - p.getZ(), len = Math.hypot(dx, dz);
+        if (!p.isOnGround() && len > 0.5)           // подруливаем в воздухе к цели
+            p.setVelocity(dx / len * Math.min(0.35, len), p.getVelocity().y, dz / len * Math.min(0.35, len));
+        boolean falling = p.getVelocity().y < 0 && p.fallDistance > 1.5;
+        if (falling && p.squaredDistanceTo(t) <= 3.5 * 3.5) {
+            hit(mc, t);
+            maceTicks = 0;
+            maceWait = 30;
+            return true;
+        }
+        if (maceTicks > 60 || maceTicks > 10 && p.isOnGround()) {   // не вышло: сброс
+            maceTicks = 0;
+            maceWait = 30;
+        }
+        return true;
+    }
+
+    private static float bodyYaw, bodyPitch;
+    private static boolean bodyActive = false;
+
+    /** Плавно поворачивает тело и голову к цели, камера не трогается. true = уже смотрим на цель. */
+    private static boolean turnBody(ClientPlayerEntity p, LivingEntity t) {
+        if (!bodyActive) {
+            bodyYaw = p.getYaw();
+            bodyPitch = p.getPitch();
+            bodyActive = true;
+        }
         Vec3d eye = p.getEyePos();
         double dx = t.getX() - eye.x, dz = t.getZ() - eye.z, dy = t.getY() + t.getHeight() * 0.55 - eye.y;
         float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90f;
-        sendLook(p, yaw, (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
-        p.setBodyYaw(yaw);
-        p.setHeadYaw(yaw);
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+        float max = 10f + (float) Mod.AURA.opt(1) * 60f;          // градусов за тик
+        float dYaw = MathHelper.wrapDegrees(yaw - bodyYaw), dPitch = pitch - bodyPitch;
+        bodyYaw += MathHelper.clamp(dYaw * 0.6f, -max, max);
+        bodyPitch += MathHelper.clamp(dPitch * 0.6f, -max, max);
+        sendLook(p, bodyYaw, bodyPitch);
+        p.setBodyYaw(bodyYaw);
+        p.setHeadYaw(bodyYaw);
+        return Math.abs(MathHelper.wrapDegrees(yaw - bodyYaw)) < 15f;
     }
 
     private static void sendLook(ClientPlayerEntity p, float yaw, float pitch) {
