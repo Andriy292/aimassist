@@ -1,5 +1,6 @@
 package com.example.sder;
 
+import net.minecraft.client.gui.screen.TitleScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -27,6 +28,7 @@ public class Sder implements ClientModInitializer {
         KeyBinding aura = key("aura", GLFW.GLFW_KEY_K);
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (mc.currentScreen instanceof TitleScreen) mc.setScreen(new TitleMenu());
             while (menu.wasPressed()) mc.setScreen(new Menu());
             while (aim.wasPressed()) Mod.AIM.flip();
             while (trigger.wasPressed()) Mod.TRIGGER.flip();

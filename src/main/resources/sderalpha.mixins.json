@@ -1,2 +1,2 @@
 { "required": true, "package": "com.example.sder.mixin", "compatibilityLevel": "JAVA_21",
-  "client": ["MinecraftClientMixin", "CameraAccessor", "GameRendererInvoker"], "injectors": { "defaultRequire": 0 } }
+  "client": ["MinecraftClientMixin", "CameraAccessor", "GameRendererInvoker", "SessionAccessor"], "injectors": { "defaultRequire": 0 } }
