@@ -39,7 +39,7 @@ public class Features {
         if (Mod.TOTEM.on) totem(mc, p);
         if (Mod.BAMBOO.on) bamboo(mc, p);
         LivingEntity target = Mod.AIM.on || Mod.AURA.on ? find(mc, p) : null;
-        boolean body = Mod.AURA.on && Mod.AURA.opt(3) == 0;
+        boolean body = Mod.AURA.on && Mod.AURA.opt(3) != 1;
         boolean old = Mod.AIM.opt(2) == 1;
         smooth = !body && !old ? target : null;   // плавный режим крутит камеру каждый кадр
         if (target != null && !body && old) aim(p, target, (float) (Mod.AURA.on ? Mod.AURA.opt(1) : Mod.AIM.opt(0)));
@@ -48,7 +48,14 @@ public class Features {
         if (auraWait > 0) auraWait--;
         if (Mod.MACE.on && mace(mc, p)) { smooth = null; return; }   // идёт комбо булавой
         boolean aimed = true;
-        if (body && target != null) aimed = turnBody(p, target);   // поворачиваемся каждый тик
+        if (body && target != null && Mod.AURA.opt(3) == 2) {   // своя ротация по точкам
+            if (!bodyActive) { Rotation.yaw = p.getYaw(); Rotation.pitch = p.getPitch(); bodyActive = true; }
+            aimed = Rotation.tick(p.getEyePos(), target);
+            sendLook(p, Rotation.yaw, Rotation.pitch);
+            p.setBodyYaw(Rotation.yaw);
+            p.setHeadYaw(Rotation.yaw);
+        }
+        else if (body && target != null) aimed = turnBody(p, target);   // поворачиваемся каждый тик
         else bodyActive = false;
         if (Mod.AURA.on && target != null && aimed && ready(p, target)) hit(mc, target);
         else if (Mod.TRIGGER.on && p.getAttackCooldownProgress(0f) >= 0.95f
