@@ -1,6 +1,5 @@
 package com.example.sder;
 
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.world.SelectWorldScreen;
@@ -9,31 +8,28 @@ import net.minecraft.client.realms.gui.screen.RealmsMainScreen;
 public class TitleMenu extends PinkScreen {
     public TitleMenu() { super("Sder Client"); }
 
-    private int rowH() { return Math.min(26, (height - 70) / 5 - 4); }
-
     @Override
     protected void init() {
-        int w = Math.min(260, width - 40), x = (width - w) / 2, h = rowH(), y = 64;
-        button("Singleplayer", "compass", x, y, w, h, () -> client.setScreen(new SelectWorldScreen(this)));
-        button("Multiplayer", "globe", x, y += h + 4, w, h, () -> client.setScreen(new MultiplayerScreen(this)));
-        button("Minecraft Realms", "crown", x, y += h + 4, w, h, () -> client.setScreen(new RealmsMainScreen(this)));
-        button("Alt Manager", "people", x, y += h + 4, w, h, () -> client.setScreen(new AltScreen(this)));
-        y += h + 4;
-        button("Options...", "gear", x, y, w / 2 - 2, h, () -> client.setScreen(new OptionsScreen(this, client.options)));
-        button("Quit Game", "power", x + w / 2 + 2, y, w / 2 - 2, h, () -> client.scheduleStop());
+        begin();
+        float x = 0.27f, w = 0.46f, h = 0.095f;
+        button("Singleplayer", "compass", x, 0.34f, w, h, () -> client.setScreen(new SelectWorldScreen(this)));
+        button("Multiplayer", "globe", x, 0.455f, w, h, () -> client.setScreen(new MultiplayerScreen(this)));
+        button("Minecraft Realms", "crown", x, 0.57f, w, h, () -> client.setScreen(new RealmsMainScreen(this)));
+        button("Alt Manager", "people", x, 0.685f, w, h, () -> client.setScreen(new AltScreen(this)));
+        button("Options", "gear", x, 0.8f, w / 2 - 0.006f, h, () -> client.setScreen(new OptionsScreen(this, client.options)));
+        button("Quit Game", "power", x + w / 2 + 0.006f, 0.8f, w / 2 - 0.006f, h, () -> client.scheduleStop());
     }
 
     @Override
-    public void render(DrawContext c, int mx, int my, float delta) {
-        super.render(c, mx, my, delta);
+    protected void paint(Paint p) {
+        float size = p.h * 0.11f, y = p.h * 0.11f;
         String t = "SDER CLIENT";
-        c.getMatrices().pushMatrix();
-        c.getMatrices().translate(width / 2f - textRenderer.getWidth(t) * 1.5f, 14);
-        c.getMatrices().scale(3f, 3f);
-        c.drawText(textRenderer, t, 1, 1, 0xFF7A1050, false);
-        c.drawText(textRenderer, t, 0, 0, 0xFFFF6EC7, false);
-        c.getMatrices().popMatrix();
-        c.drawCenteredTextWithShadow(textRenderer, "V9 ALPHA", width / 2, 46, 0xFFFFC0E8);
+        float x = (p.w - Paint.textWidth(t, size)) / 2;
+        p.text(t, x, y + size * 0.06f, size, size * 0.27f, 0x7A1050);
+        p.text(t, x, y, size, size * 0.22f, 0xFF5FBF);
+        p.text(t, x, y - size * 0.02f, size, size * 0.07f, 0xFFC8EC);
+        float s = p.h * 0.035f;
+        p.text("V9 ALPHA", (p.w - Paint.textWidth("V9 ALPHA", s)) / 2, p.h * 0.255f, s, s * 0.15f, 0xFFD0EC);
     }
 
     @Override
