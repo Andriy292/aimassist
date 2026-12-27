@@ -137,7 +137,15 @@ public class Menu extends Screen {
             if (press.o == null) {
                 if (press.m.opts.length > 0 && x > press.x + press.w - 20) press.m.open = !press.m.open;
                 else press.m.flip();
-            } else if (press.o.values != null) press.o.v = ((int) press.o.v + 1) % press.o.values.length;
+            } else if (press.o.values != null) {
+                press.o.v = ((int) press.o.v + 1) % press.o.values.length;
+                if (press.m == Mod.AURA && press.o.name.equals("Look") && press.o.v == 2) {
+                    press = slide = null;
+                    Mod.save();
+                    client.setScreen(new RotationScreen(this));
+                    return true;
+                }
+            }
             else slide(press, x);
             if (press.o != null && press.m == Mod.SLOT) press.o.v = Math.round(press.o.v);
         }

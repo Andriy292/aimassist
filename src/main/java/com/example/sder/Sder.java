@@ -21,6 +21,7 @@ public class Sder implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Mod.load();
+        Rotation.restore();
         category = KeyBinding.Category.create(Identifier.of("sderalpha", "main"));
         KeyBinding menu = key("menu", GLFW.GLFW_KEY_RIGHT_SHIFT);
         KeyBinding aim = key("aim", GLFW.GLFW_KEY_R);
