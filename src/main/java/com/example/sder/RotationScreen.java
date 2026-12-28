@@ -39,7 +39,7 @@ public class RotationScreen extends Screen {
             try (Stream<Path> s = Files.list(from)) {
                 s.filter(f -> !f.getFileName().toString().startsWith("."))
                         .filter(f -> Files.isDirectory(f) ? dir != null
-                                : f.toString().toLowerCase().matches(".*\\.(txt|json|java)"))
+                                : dir != null || f.toString().toLowerCase().matches(".*\\.(txt|json|java)"))
                         .sorted(Comparator.comparing((Path f) -> !Files.isDirectory(f))
                                 .thenComparing(f -> f.getFileName().toString().toLowerCase()))
                         .forEach(list::add);
@@ -93,9 +93,9 @@ public class RotationScreen extends Screen {
             } else btn(c, (Files.isDirectory(f) ? "[папка] " : "") + name, x, y + 18 + i * 20, W, false);
         }
         if (list.isEmpty()) c.drawCenteredTextWithShadow(textRenderer,
-                dir == null ? "Пусто. Вставь код или открой файл" : "Нет подходящих файлов", width / 2, y + 60, 0xFFC0C0C0);
+                dir == null ? "Пусто. Напиши код или открой файл" : "Нет подходящих файлов", width / 2, y + 60, 0xFFC0C0C0);
         btn(c, "<", x, y + 140, 40, false);
-        btn(c, dir == null ? "Вставить код" : "Назад", x + 44, y + 140, W - 88, false);
+        btn(c, dir == null ? "Написать код" : "Назад", x + 44, y + 140, W - 88, false);
         btn(c, ">", x + W - 40, y + 140, 40, false);
         if (dir == null) {
             btn(c, "Файлы", x, y + 162, W / 3 - 2, false);
@@ -119,7 +119,7 @@ public class RotationScreen extends Screen {
         } else if (my >= 140 && my < 158) {
             if (mx < 40) page = Math.max(0, page - 1);
             else if (mx > W - 40) { if ((page + 1) * ROWS < list.size()) page++; }
-            else if (dir == null) addTab("code.txt", client.keyboard.getClipboard());
+            else if (dir == null) { client.setScreen(new CodeScreen(this, code -> addTab("code.txt", code))); return true; }
             else { dir = null; page = 0; }
             refresh();
         } else if (my >= 162 && my < 180) {
