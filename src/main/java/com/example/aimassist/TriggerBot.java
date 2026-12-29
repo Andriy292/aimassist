@@ -39,6 +39,17 @@ public class TriggerBot {
         return ready(p, now, Config.I.triggerMode, 0);
     }
 
+    public static boolean peekReady(ClientPlayerEntity p, long now, int mode) {
+        switch (mode) {
+            case 0:
+                return now >= nextAttackMs;
+            case 1:
+                return p.getAttackCooldownProgress(0.5f) >= 0.92f;
+            default:
+                return p.getAttackCooldownProgress(0.5f) >= 0.92f && canCrit(p);
+        }
+    }
+
     public static int auraHitMode(int auraAttack) {
         switch (auraAttack) {
             case 0: case 4: return 0;

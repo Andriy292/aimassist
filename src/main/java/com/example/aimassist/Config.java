@@ -29,7 +29,7 @@ public class Config {
     public boolean triggerJump = false;      // Trigger Bot: сам прыгает для крита в режиме 1.9 Crits
 
     public boolean auraEnabled = false;
-    public int auraMode = 0;                 // поворот: 0 = Silent (телом, камера не двигается), 1 = Camera
+    public int auraMode = 0;                 // поворот: 0 = Silent (body), 1 = Camera, 2 = Matrix
     public int auraAttack = 1;               // 0 = 1.8 Spam, 1 = 1.9, 2 = 1.9 Crits, 3 = Jump Crits, 4 = Combo, 5 = Legit (без пакета)
     public double auraRange = 3.0;           // в блоках
     public double auraFov = 360;
@@ -155,7 +155,7 @@ public class Config {
         c.elytraRange = cl(c.elytraRange, 10, 100, 60);
         c.elytraMinSpeed = cl(c.elytraMinSpeed, 0.3, 2.0, 1.0);
         if (c.bridgeMode < 0 || c.bridgeMode > 2) c.bridgeMode = 1;
-        if (c.auraMode < 0 || c.auraMode > 1) c.auraMode = 0;
+        if (c.auraMode < 0 || c.auraMode > 2) c.auraMode = 0;
         if (c.auraAttack < 0 || c.auraAttack > 5) c.auraAttack = 1;
         c.hitboxWidth = cl(c.hitboxWidth, 0, 1.0, 0.3);
         c.hitboxHeight = cl(c.hitboxHeight, 0, 0.5, 0.0);

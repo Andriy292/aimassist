@@ -251,11 +251,11 @@ public class SderMenu extends Screen {
                 tg("Visible only", () -> Config.I.visibleOnly, v -> Config.I.visibleOnly = v)));
         combat.add(mod("Attack Aura (K)", () -> Config.I.auraEnabled, v -> Config.I.auraEnabled = v,
                 cy("Attack", Aura.ATTACK, () -> Config.I.auraAttack, v -> Config.I.auraAttack = v),
-                cy("Rotation", new String[]{"Silent (body)", "Camera"}, () -> Config.I.auraMode, v -> Config.I.auraMode = v),
+                cy("Rotation", Aura.ROTATIONS, () -> Config.I.auraMode, v -> Config.I.auraMode = v),
                 sl("Range (blocks)", 1, 6, 1, () -> Config.I.auraRange, v -> Config.I.auraRange = v),
                 sl("FOV (Camera)", 30, 360, 0, () -> Config.I.auraFov, v -> Config.I.auraFov = v),
                 sl("CPS (1.8 / Combo)", 1, 20, 0, () -> Config.I.cps, v -> Config.I.cps = v),
-                new TextRow(() -> "Silent = torso, Camera/Legit = head")));
+                new TextRow(() -> "Silent/Matrix = body aim, Camera/Legit = head")));
         combat.add(mod("Aim Assist", () -> Config.I.enabled, v -> Config.I.enabled = v,
                 sl("Range", 1, 6, 1, () -> Config.I.range, v -> Config.I.range = v),
                 sl("FOV", 10, 360, 0, () -> Config.I.fov, v -> Config.I.fov = v),

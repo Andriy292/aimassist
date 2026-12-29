@@ -34,6 +34,22 @@ public class Silent {
         if (physicsMode) physicsRequested = true;
     }
 
+    public static float currentYaw(ClientPlayerEntity p) {
+        return held ? yaw : p.getYaw();
+    }
+
+    public static float currentPitch(ClientPlayerEntity p) {
+        return held ? pitch : p.getPitch();
+    }
+
+    public static void aimDirect(ClientPlayerEntity p, float nextYaw, float nextPitch, boolean physicsMode) {
+        if (!held) held = true;
+        yaw = nextYaw;
+        pitch = MathHelper.clamp(nextPitch, -90.0f, 90.0f);
+        requested = true;
+        if (physicsMode) physicsRequested = true;
+    }
+
     public static double errorFromComputed(float ty, float tp) {
         return Math.hypot(MathHelper.wrapDegrees(ty - yaw), tp - pitch);
     }
