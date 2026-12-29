@@ -67,15 +67,34 @@ public final class Rotation {
         return Math.max(min, Math.min(max, Integer.parseInt(m.group(1))));
     }
 
+    public static java.util.Map<String, Double> settings(String text) {
+        var out = new java.util.HashMap<String, Double>();
+        var m = java.util.regex.Pattern.compile("(?mi)^\\s*(speed|height|side|spin|every|hold)\\s*=\\s*(-?\\d*\\.?\\d+)").matcher(text);
+        while (m.find()) out.put(m.group(1).toLowerCase(), Double.parseDouble(m.group(2)));
+        return out;
+    }
+
     private static boolean apply(String text) {
         var found = parse(text);
-        if (found.isEmpty()) return false;
+        var set = settings(text);
+        if (found.isEmpty() && set.isEmpty()) return false;
+        if (found.isEmpty())        // точек нет: одна точка из height и side
+            found.add(new double[]{Math.max(0, Math.min(1.2, set.getOrDefault("height", 0.6))),
+                    Math.max(-1, Math.min(1, set.getOrDefault("side", 0.0))), 0});
         points = found;
         maxYaw = number(text, "\"yaw\"\\s*:\\s*(\\d+)", 90, 1, 180);
         maxPitch = number(text, "\"pitch\"\\s*:\\s*(\\d+)", 45, 1, 90);
         spin = number(text, "\"speed\"\\s*:\\s*(\\d+)", 45, 1, 180);
         every = number(text, "(?:\"every\"\\s*:\\s*|ticks\\s*%\\s*)(\\d+)", 108, 0, 9999);
         hold = number(text, "(?:\"hold\"\\s*:\\s*|held\\s*>=\\s*)(\\d+)", 2, 1, 200);
+        // простые команды вида speed=40 сильнее всего остального
+        if (set.containsKey("speed")) maxYaw = maxPitch = (float) Math.max(1, Math.min(180, set.get("speed")));
+        if (set.containsKey("every")) every = (int) Math.max(0, Math.min(9999, set.get("every")));
+        if (set.containsKey("hold")) hold = (int) Math.max(1, Math.min(200, set.get("hold")));
+        if (set.containsKey("spin")) {
+            spin = (float) Math.max(0, Math.min(180, set.get("spin")));
+            if (spin == 0) every = 0;
+        }
         index = held = ticks = 0;
         spinLeft = 0;
         return true;

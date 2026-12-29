@@ -13,7 +13,7 @@ public class CodeScreen extends Screen {
     private final Screen parent;
     private final Consumer<String> done;
     private EditBoxWidget box;
-    private String text = "";
+    private String text = "speed=30\nheight=0.6\nside=0\nspin=0\nevery=100\nhold=2\n";
 
     public CodeScreen(Screen parent, Consumer<String> done) {
         super(Text.literal("Code"));
@@ -31,7 +31,7 @@ public class CodeScreen extends Screen {
         box.setText(text);
         addDrawableChild(box);
         setInitialFocus(box);
-        addDrawableChild(ButtonWidget.builder(Text.literal("Добавить вкладку"), b -> {
+        addDrawableChild(ButtonWidget.builder(Text.literal("Применить"), b -> {
             client.setScreen(parent);
             done.accept(box.getText());
         }).dimensions(x, height - 26, w / 2 - 2, 20).build());

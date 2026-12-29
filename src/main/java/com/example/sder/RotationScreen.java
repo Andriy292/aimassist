@@ -57,17 +57,21 @@ public class RotationScreen extends Screen {
         return f;
     }
 
+    /** Новая вкладка применяется сразу. */
     private void addTab(String name, String code) {
-        int n = Rotation.parse(code).size();
-        if (n == 0) { status = "Точек не нашёл. Нужно так: {0.8, 0.1, 0.2}"; return; }
+        if (!Rotation.load(code)) {
+            status = "Нет команд. Пример: speed=20";
+            return;
+        }
         try {
             Path f = free(name);
             Files.writeString(f, code);
+            chosen.clear();
             chosen.add(f.getFileName().toString());
             dir = null;
             page = 0;
-            status = "Вкладка добавлена, точек: " + n;
-        } catch (IOException e) { status = "Не получилось сохранить"; }
+            status = "Применено! Точек: " + Rotation.count();
+        } catch (IOException e) { status = "Применено, но не сохранено"; }
     }
 
     private int x() { return (width - W) / 2; }

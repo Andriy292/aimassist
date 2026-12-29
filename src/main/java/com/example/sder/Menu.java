@@ -17,7 +17,17 @@ public class Menu extends Screen {
     private static class Row {
         final Mod m; final Mod.Opt o; final int col, x, y, w;
         Row(Mod m, Mod.Opt o, int col, int x, int y, int w) { this.m = m; this.o = o; this.col = col; this.x = x; this.y = y; this.w = w; }
-        boolean hit(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + 16; }
+        int h() { return height(o); }
+        boolean hit(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h(); }
+    }
+
+    private static final int THEME = 0xFF9B6CFF, BOX = 0xF20A0C11, LINE = 0x18FFFFFF;
+
+    private static int height(Mod.Opt o) { return o == null ? 20 : o.values == null ? 23 : 16; }
+
+    private void box(DrawContext c, int x, int y, int w, int h, int fill) {
+        Draw.round(c, x, y, x + w, y + h, 3, LINE);
+        Draw.round(c, x + 1, y + 1, x + w - 1, y + h - 1, 3, fill);
     }
 
     private final List<Row> rows = new ArrayList<>();
@@ -35,7 +45,9 @@ public class Menu extends Screen {
     public Menu() { super(Text.literal("Sder alpha")); }
 
     @Override
-    public void renderBackground(DrawContext c, int mx, int my, float delta) { }
+    public void renderBackground(DrawContext c, int mx, int my, float delta) {
+        c.fill(0, 0, width, height, 0xB007090D);   // затемнение за меню
+    }
 
     @Override
     public void render(DrawContext c, int mx, int my, float delta) {
@@ -55,45 +67,55 @@ public class Menu extends Screen {
         rows.clear();
         for (int t = 0; t < 5; t++) {
             int x = left + t * (COLW + GAP);
-            Draw.round(c, x, top, x + COLW, top + panelH, 8, 0xD80E0B12);
-            c.drawTextWithShadow(textRenderer, TABS[t], x + 7, top + 7, 0xFFFFFFFF);
-            Draw.round(c, x + COLW - 14, top + 7, x + COLW - 7, top + 14, 3, PINK);
+            box(c, x, top, COLW, HEAD, 0xFF0D0F14);
+            c.drawTextWithShadow(textRenderer, TABS[t], x + 8, top + 7, 0xFFEEF1F7);
             int h = 0;
-            for (Mod m : Mod.values()) if (m.tab.equals(TABS[t])) h += 17 * (1 + (m.open ? m.opts.length : 0));
+            for (Mod m : Mod.values()) if (m.tab.equals(TABS[t])) {
+                h += height(null) + 3;
+                if (m.open) for (Mod.Opt o : m.opts) h += height(o);
+            }
             scroll[t] = Math.max(0, Math.min(scroll[t], Math.max(0, h - (panelH - HEAD - 4))));
-            int y = top + HEAD - (int) scroll[t];
+            int y = top + HEAD + 3 - (int) scroll[t];
             for (Mod m : Mod.values()) {
                 if (!m.tab.equals(TABS[t])) continue;
-                add(c, new Row(m, null, t, x + 4, y, COLW - 8));
-                y += 17;
+                add(c, new Row(m, null, t, x, y, COLW));
+                y += height(null);
                 if (m.open) for (Mod.Opt o : m.opts) {
-                    add(c, new Row(m, o, t, x + 7, y, COLW - 11));
-                    y += 17;
+                    add(c, new Row(m, o, t, x, y, COLW));
+                    y += height(o);
                 }
+                y += 3;
             }
         }
         c.getMatrices().popMatrix();
     }
 
     private void add(DrawContext c, Row r) {
-        if (r.y < top + HEAD || r.y + 16 > top + panelH - 4) return;
+        if (r.y < top + HEAD || r.y + r.h() > top + panelH) return;
         rows.add(r);
         if (r.o == null) {
-            Draw.round(c, r.x, r.y, r.x + r.w, r.y + 16, 5, r.m.on ? 0xE04A2442 : 0xE01C1820);
-            text(c, r.m.title, r.x + 5, r.y + 4, r.w - 20, r.m.on ? 0xFFFFB0E8 : 0xFFC8C8C8);
-            if (r.m.opts.length > 0) c.drawTextWithShadow(textRenderer, r.m.open ? "v" : ">", r.x + r.w - 10, r.y + 4, 0xFFA0A0A0);
+            box(c, r.x, r.y, r.w, r.h(), BOX);
+            text(c, r.m.title, r.x + 8, r.y + 6, r.w - 32, r.m.on ? 0xFFFFFFFF : 0xFF9AA0AE);
+            if (r.m.on) Draw.round(c, r.x + r.w - 22, r.y + 5, r.x + r.w - 19, r.y + 15, 1, THEME);
+            if (r.m.opts.length > 0) c.drawTextWithShadow(textRenderer, "\u2699", r.x + r.w - 13, r.y + 6, r.m.open ? THEME : 0xFFCFD3DC);
             return;
         }
-        Draw.round(c, r.x, r.y, r.x + r.w, r.y + 16, 4, 0xC0141018);
+        c.fill(r.x, r.y, r.x + r.w, r.y + r.h(), BOX);
         if (r.o.values != null) {
-            text(c, r.o.name, r.x + 4, r.y + 4, 30, 0xFFE0E0E0);
-            text(c, r.o.values[(int) r.o.v], r.x + r.w - 48, r.y + 4, 46,
-                    r.o.isColor ? Colors.get((int) r.o.v, 0) : 0xFFFFB0E8);
-        } else {
-            double k = (r.o.v - r.o.min) / (r.o.max - r.o.min);
-            Draw.round(c, r.x, r.y, r.x + (int) Math.max(4, r.w * k), r.y + 16, 4, 0x90F06ACD);
-            text(c, r.o.name + " " + String.format(r.o.max > 9 ? "%.0f" : "%.2f", r.o.v), r.x + 4, r.y + 4, r.w - 8, 0xFFFFFFFF);
+            text(c, r.o.name, r.x + 8, r.y + 4, 34, 0xFFD8DCE4);
+            String v = textRenderer.trimToWidth(r.o.values[(int) r.o.v], 50);
+            text(c, v, r.x + r.w - 8 - textRenderer.getWidth(v), r.y + 4, 52,
+                    r.o.isColor ? Colors.get((int) r.o.v, 0) : THEME);
+            return;
         }
+        String v = String.format(r.o.max > 9 ? "%.0f" : "%.2f", r.o.v);
+        text(c, r.o.name, r.x + 8, r.y + 3, r.w - 46, 0xFFD8DCE4);
+        text(c, v, r.x + r.w - 8 - textRenderer.getWidth(v), r.y + 3, 40, 0xFFF1F3F8);
+        double k = (r.o.v - r.o.min) / (r.o.max - r.o.min);
+        int sx = r.x + 8, sw = r.w - 16, sy = r.y + 16, knob = sx + (int) (sw * k);
+        c.fill(sx, sy, sx + sw, sy + 2, 0xFF242731);
+        c.fill(sx, sy, knob, sy + 2, THEME);
+        Draw.round(c, knob - 3, sy - 2, knob + 3, sy + 4, 3, 0xFFF6F7FF);
     }
 
     private void text(DrawContext c, String s, int x, int y, int max, int color) {
@@ -101,7 +123,7 @@ public class Menu extends Screen {
     }
 
     private void slide(Row r, double mx) {
-        double k = Math.max(0, Math.min(1, (mx - r.x) / r.w));
+        double k = Math.max(0, Math.min(1, (mx - r.x - 8) / (r.w - 16)));
         r.o.v = r.o.min + k * (r.o.max - r.o.min);
     }
 
@@ -135,7 +157,7 @@ public class Menu extends Screen {
         double x = click.x() / ui;
         if (slide == null && !moved && press != null) {
             if (press.o == null) {
-                if (press.m.opts.length > 0 && x > press.x + press.w - 20) press.m.open = !press.m.open;
+                if (press.m.opts.length > 0 && x > press.x + press.w - 18) press.m.open = !press.m.open;
                 else press.m.flip();
             } else if (press.o.values != null) {
                 press.o.v = ((int) press.o.v + 1) % press.o.values.length;
