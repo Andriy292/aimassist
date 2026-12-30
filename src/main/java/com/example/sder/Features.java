@@ -34,6 +34,8 @@ public class Features {
             if (!p.isCreative() && !p.isSpectator()) p.getAbilities().flying = false;
         }
         if (mc.currentScreen != null) return;
+        if (Mod.XRAY.on) XRay.tick(mc);
+        if (Mod.CRYSTAL.on) Crystal.tick(mc);
         Bots.tick(mc);
 
         if (Mod.TOTEM.on) totem(mc, p);
@@ -172,6 +174,7 @@ public class Features {
     }
 
     private static int maceTicks = 0, maceWait = 0;
+    private static double peak = 0;
 
     private static int hotbarSlot(ClientPlayerEntity p, net.minecraft.item.Item item) {
         for (int i = 0; i < 9; i++) if (p.getInventory().getStack(i).isOf(item)) return i;
@@ -196,6 +199,8 @@ public class Features {
         if (maceTicks == 0) {                       // старт: бросаем шар и прыгаем
             int charge = hotbarSlot(p, Items.WIND_CHARGE);
             if (charge < 0 || maceWait > 0 || !p.isOnGround() || best > range * range) return false;
+            if (p.getItemCooldownManager().isCoolingDown(p.getInventory().getStack(charge))) return false;
+            peak = p.getY();
             float pitch = p.getPitch();
             p.getInventory().setSelectedSlot(charge);
             p.setPitch(90f);                        // на один миг смотрим вниз только для броска
@@ -212,7 +217,8 @@ public class Features {
         double dx = t.getX() - p.getX(), dz = t.getZ() - p.getZ(), len = Math.hypot(dx, dz);
         if (!p.isOnGround() && len > 0.5)           // подруливаем в воздухе к цели
             p.setVelocity(dx / len * Math.min(0.35, len), p.getVelocity().y, dz / len * Math.min(0.35, len));
-        boolean falling = p.getVelocity().y < 0 && p.fallDistance > 1.5;
+        peak = Math.max(peak, p.getY());     // считаем высоту сами
+        boolean falling = p.getVelocity().y < 0 && peak - p.getY() > 1.5;
         if (falling && p.squaredDistanceTo(t) <= 3.5 * 3.5) {
             hit(mc, t);
             maceTicks = 0;

@@ -167,7 +167,7 @@ public class Visuals {
         return new double[]{sw / 2.0 + d.dotProduct(right) / z * scale, sh / 2.0 - d.dotProduct(up) / z * scale};
     }
 
-    private static void line(DrawContext c, Vec3d a, Vec3d b, int color) {
+    static void line(DrawContext c, Vec3d a, Vec3d b, int color) {
         double[] p = project(a), q = project(b);
         if (p != null && q != null) Draw.line(c, p[0], p[1], q[0], q[1], color);
     }
@@ -209,17 +209,26 @@ public class Visuals {
                 double[] top = project(at.add(0, h + 0.25, 0)), feet = project(at);
                 if (top == null || feet == null) continue;
                 if (Mod.LINES.on) Draw.line(c, sw / 2.0, sh - 2, feet[0], feet[1], Mod.LINES.color(0));
-                if (Mod.HPBAR.on) {
-                    double z = at.subtract(cam).dotProduct(fwd), half = w * 0.65 * scale / z;
-                    int x = (int) (top[0] - half) - 5, y1 = (int) top[1], y2 = (int) feet[1];
-                    float k = Math.max(0, Math.min(1, l.getHealth() / l.getMaxHealth()));
-                    c.fill(x, y1, x + 3, y2, 0xC0000000);
-                    c.fill(x, y2 - (int) ((y2 - y1) * k), x + 3, y2, k > 0.5f ? 0xFF40FF60 : k > 0.25f ? 0xFFFFE030 : 0xFFFF4040);
+                if (Mod.HPBAR.on) {      // та же середина и ширина, что у бокса
+                    double z = at.add(0, h / 2, 0).subtract(cam).dotProduct(fwd);
+                    if (z > 0.3) {
+                        int x = (int) ((top[0] + feet[0]) / 2 - w * 0.65 * scale / z) - 5, y1 = (int) top[1], y2 = (int) feet[1];
+                        float max = Math.max(1, l.getMaxHealth());
+                        float k = Math.max(0, Math.min(1, l.getHealth() / max));
+                        c.fill(x - 1, y1 - 1, x + 3, y2 + 1, 0xD0000000);
+                        c.fill(x, y2 - Math.round((y2 - y1) * k), x + 2, y2,
+                                k > 0.5f ? 0xFF40FF60 : k > 0.25f ? 0xFFFFE030 : 0xFFFF4040);
+                        String hp = "" + (int) Math.ceil(l.getHealth() + l.getAbsorptionAmount());
+                        c.drawTextWithShadow(mc.textRenderer, hp, x - 2 - mc.textRenderer.getWidth(hp),
+                                y2 - Math.round((y2 - y1) * k) - 4, 0xFFFFFFFF);
+                    }
                 }
                 if (Mod.NAMETAG.on) nametag(c, mc, l, (int) top[0], (int) top[1]);
             }
         }
         if (Mod.TRAIL.on) trail(c, p, delta, third);
+        if (Mod.XRAY.on) XRay.render(c);
+        if (Mod.CRYSTAL.on) Crystal.render(c, mc);
         jumpRings(c, p);
         if (Mod.RADAR.on) radar(c, mc, p);
         hud(c, mc);
@@ -240,27 +249,59 @@ public class Visuals {
     private static void skeleton(DrawContext c, LivingEntity e, Vec3d at, double h, double w, float delta, int color) {
         double yaw = Math.toRadians(MathHelper.lerpAngleDegrees(delta, e.lastBodyYaw, e.bodyYaw));
         Vec3d side = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw));
-        Vec3d hip = at.add(0, h * 0.4, 0), neck = at.add(0, h * 0.75, 0);
-        Vec3d sh2 = side.multiply(w * 0.55), leg = side.multiply(w * 0.2);
+        Vec3d front = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw));
+        boolean sneak = e.isInSneakingPose();
+        double swing = Math.sin(e.limbAnimator.getAnimationProgress(delta) * 0.6662)
+                * Math.min(1, e.limbAnimator.getAmplitude(delta)) * h * 0.2;
+        Vec3d hip = at.add(0, h * 0.4, 0).subtract(front.multiply(sneak ? 0.25 : 0));
+        Vec3d neck = at.add(0, h * (sneak ? 0.72 : 0.76), 0);
+        Vec3d head = neck.add(0, h * 0.2, 0);
+        Vec3d shoulder = side.multiply(w * 0.5), leg = side.multiply(w * 0.18);
+        Vec3d chest = neck.add(0, -h * 0.03, 0);
         line(c, hip, neck, color);
-        line(c, neck, at.add(0, h * 0.95, 0), color);
-        line(c, neck.subtract(sh2), neck.add(sh2), color);
-        line(c, neck.subtract(sh2), hip.subtract(sh2), color);
-        line(c, neck.add(sh2), hip.add(sh2), color);
+        line(c, neck, head, color);
+        line(c, chest.subtract(shoulder), chest.add(shoulder), color);
         line(c, hip.subtract(leg), hip.add(leg), color);
-        line(c, hip.subtract(leg), at.subtract(leg), color);
-        line(c, hip.add(leg), at.add(leg), color);
+        for (int s = -1; s <= 1; s += 2) {
+            Vec3d sh = chest.add(shoulder.multiply(s));
+            Vec3d hand = sh.add(0, -h * 0.34, 0).add(front.multiply(swing * s * 0.8));
+            line(c, sh, hand, color);
+            Vec3d top = hip.add(leg.multiply(s));
+            Vec3d foot = at.add(leg.multiply(s)).add(front.multiply(-swing * s));
+            line(c, top, foot, color);
+        }
     }
 
     private static void hat(DrawContext c, Vec3d head) {
-        Vec3d apex = head.add(0, 0.32, 0), prev = null;
-        for (int i = 0; i <= 10; i++) {
-            double a = Math.PI * 2 * i / 10;
-            Vec3d rim = head.add(Math.cos(a) * 0.62, -0.04, Math.sin(a) * 0.62);
-            int color = Mod.HAT.color(i / 10f);
-            line(c, apex, rim, color);
-            if (prev != null) line(c, prev, rim, color);
-            prev = rim;
+        java.util.List<double[]> pts = new java.util.ArrayList<>();
+        double[] apex = project(head.add(0, 0.32, 0));
+        if (apex == null) return;
+        pts.add(apex);
+        for (int i = 0; i < 20; i++) {
+            double a = Math.PI * 2 * i / 20;
+            double[] p = project(head.add(Math.cos(a) * 0.62, -0.04, Math.sin(a) * 0.62));
+            if (p == null) return;
+            pts.add(p);
+        }
+        double minY = 1e9, maxY = -1e9;
+        for (double[] p : pts) { minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); }
+        int y0 = (int) Math.max(0, minY), y1 = (int) Math.min(sh, Math.ceil(maxY));
+        for (int y = y0; y < y1; y++) {      // края выпуклого конуса в этой строке
+            double lo = 1e9, hi = -1e9, yy = y + 0.5;
+            for (int i = 0; i < pts.size(); i++)
+                for (int j = i + 1; j < pts.size(); j++) {
+                    double[] a = pts.get(i), b = pts.get(j);
+                    if ((a[1] - yy) * (b[1] - yy) > 0 || a[1] == b[1]) continue;
+                    double x = a[0] + (b[0] - a[0]) * (yy - a[1]) / (b[1] - a[1]);
+                    lo = Math.min(lo, x);
+                    hi = Math.max(hi, x);
+                }
+            if (hi > lo) c.fill((int) Math.round(lo), y, (int) Math.round(hi), y + 1,
+                    (Mod.HAT.color((float) ((y - minY) / (maxY - minY + 1)) * 0.5f) & 0xFFFFFF) | 0xB0000000);
+        }
+        for (int i = 1; i < pts.size(); i++) {
+            double[] a = pts.get(i), b = pts.get(i == pts.size() - 1 ? 1 : i + 1);
+            Draw.line(c, a[0], a[1], b[0], b[1], Mod.HAT.color(i / 20f));
         }
     }
 

@@ -1,135 +1,153 @@
 package com.example.sder;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
-/** Пять колонок, как в версии 1.16.5: тап по названию вкл/выкл, стрелка открывает настройки. */
+/** Выпадающие колонки на своём рендере, с анимациями. */
 public class Menu extends Screen {
     private static final String[] TABS = {"Combat", "Visual", "World", "Misc", "Settings"};
-    private static final int COLW = 100, GAP = 5, HEAD = 22, PINK = 0xFFF06ACD;
+    private static final int COLW = 156, GAP = 10, HEAD = 34, MODH = 28, THEME = 0x9B6CFF;
     private static final double[] scroll = new double[5];
+    private static final Map<Mod, float[]> anim = new HashMap<>();   // {открытие, включение}
 
     private static class Row {
-        final Mod m; final Mod.Opt o; final int col, x, y, w;
-        Row(Mod m, Mod.Opt o, int col, int x, int y, int w) { this.m = m; this.o = o; this.col = col; this.x = x; this.y = y; this.w = w; }
-        int h() { return height(o); }
-        boolean hit(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h(); }
-    }
-
-    private static final int THEME = 0xFF9B6CFF, BOX = 0xF20A0C11, LINE = 0x18FFFFFF;
-
-    private static int height(Mod.Opt o) { return o == null ? 20 : o.values == null ? 23 : 16; }
-
-    private void box(DrawContext c, int x, int y, int w, int h, int fill) {
-        Draw.round(c, x, y, x + w, y + h, 3, LINE);
-        Draw.round(c, x + 1, y + 1, x + w - 1, y + h - 1, 3, fill);
+        final Mod m; final Mod.Opt o; final int x, y, h;
+        Row(Mod m, Mod.Opt o, int x, int y, int h) { this.m = m; this.o = o; this.x = x; this.y = y; this.h = h; }
+        boolean hit(double mx, double my) { return mx >= x && mx < x + COLW && my >= y && my < y + h; }
     }
 
     private final List<Row> rows = new ArrayList<>();
-    private float ui = 1f;
+    private final long openedAt = System.currentTimeMillis();
+    private long closingAt = 0, frameAt = System.currentTimeMillis();
+    private float scale = 1;       // физические пиксели -> наши координаты
     private int left, top, panelH, dragCol = -1;
     private Row press, slide;
     private double startX, startY, lastY;
     private boolean moved;
-    private final long openedAt = System.currentTimeMillis();
-    private long closingAt = 0;
-
-    @Override
-    public void close() { if (closingAt == 0) closingAt = System.currentTimeMillis(); }
 
     public Menu() { super(Text.literal("Sder alpha")); }
 
-    @Override
-    public void renderBackground(DrawContext c, int mx, int my, float delta) {
-        c.fill(0, 0, width, height, 0xB007090D);   // затемнение за меню
+    private static int optH(Mod.Opt o) { return o.values == null ? 32 : 24; }
+    private static int argb(float a, int rgb) { return ((int) (Math.max(0, Math.min(1, a)) * 255) << 24) | rgb; }
+
+    private static int mix(int a, int b, float t) {
+        int r = (int) (((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
+        int g = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
+        return r << 16 | g << 8 | (int) ((a & 255) * (1 - t) + (b & 255) * t);
     }
 
     @Override
+    public void renderBackground(DrawContext c, int mx, int my, float delta) { }
+
+    @Override
     public void render(DrawContext c, int mx, int my, float delta) {
-        int total = 5 * COLW + 4 * GAP;
-        ui = Math.min(1f, (width - 8) / (float) total);
-        int vw = (int) (width / ui), vh = (int) (height / ui);
-        panelH = Math.min(vh - 30, 260);
-        left = (vw - total) / 2;
-        top = (vh - panelH) / 2;
         long now = System.currentTimeMillis();
-        if (closingAt != 0 && now - closingAt > 160) { super.close(); return; }
-        float a = closingAt == 0 ? Math.min(1f, (now - openedAt) / 200f) : 1f - (now - closingAt) / 160f;
-        a = 1 - (1 - a) * (1 - a);
+        float dt = Math.min(0.1f, (now - frameAt) / 1000f);
+        frameAt = now;
+        float out = closingAt == 0 ? 0 : (now - closingAt) / 180f;
+        if (out >= 1) { super.close(); return; }
+        float fade = Math.min(1, (now - openedAt) / 220f) * (1 - out);
+        c.fill(0, 0, width, height, argb(0.7f * fade, 0x07090D));
+
+        int fw = MinecraftClient.getInstance().getWindow().getFramebufferWidth();
+        int fh = MinecraftClient.getInstance().getWindow().getFramebufferHeight();
+        int total = 5 * COLW + 4 * GAP;
+        float px = Math.min((fw - 16f) / total, (fh - 16f) / 380f);   // во сколько раз увеличить
+        px = Math.max(1f, Math.round(px * 4) / 4f);
+        scale = fw / (float) width;
+        int vw = (int) (fw / px), vh = (int) (fh / px);
+        left = (vw - total) / 2;
+        top = 14;
+        panelH = vh - 28;
         c.getMatrices().pushMatrix();
-        c.getMatrices().translate(0, (1 - a) * height * 0.6f);   // выезжает снизу
-        c.getMatrices().scale(ui, ui);
+        c.getMatrices().scale(px / scale, px / scale);
+        scale = scale / px;
+
         rows.clear();
         for (int t = 0; t < 5; t++) {
-            int x = left + t * (COLW + GAP);
-            box(c, x, top, COLW, HEAD, 0xFF0D0F14);
-            c.drawTextWithShadow(textRenderer, TABS[t], x + 8, top + 7, 0xFFEEF1F7);
-            int h = 0;
+            float in = Math.max(0, Math.min(1, (now - openedAt - t * 45) / 260f)) * (1 - out);
+            float ease = 1 - (1 - in) * (1 - in) * (1 - in);
+            if (ease <= 0.02f) continue;
+            int x = left + t * (COLW + GAP), y0 = top + (int) ((1 - ease) * -40);
+            R.round(c, x, y0, COLW, HEAD, 8, argb(ease, 0x1B1E28));
+            R.round(c, x + 1, y0 + 1, COLW - 2, HEAD - 2, 7, argb(ease, 0x0D0F14));
+            R.round(c, x + 10, y0 + 13, 8, 8, 4, argb(ease, THEME));
+            R.text(c, TABS[t], x + 24, y0 + 11, 12, argb(ease, 0xEEF1F7));
+
+            int content = 0;
             for (Mod m : Mod.values()) if (m.tab.equals(TABS[t])) {
-                h += height(null) + 3;
-                if (m.open) for (Mod.Opt o : m.opts) h += height(o);
+                content += MODH + 4;
+                if (m.open) for (Mod.Opt o : m.opts) content += optH(o);
             }
-            scroll[t] = Math.max(0, Math.min(scroll[t], Math.max(0, h - (panelH - HEAD - 4))));
-            int y = top + HEAD + 3 - (int) scroll[t];
+            scroll[t] = Math.max(0, Math.min(scroll[t], Math.max(0, content - (panelH - HEAD - 8))));
+            int y = y0 + HEAD + 5 - (int) scroll[t];
+            int low = y0 + HEAD + 2, high = top + panelH;
             for (Mod m : Mod.values()) {
                 if (!m.tab.equals(TABS[t])) continue;
-                add(c, new Row(m, null, t, x, y, COLW));
-                y += height(null);
-                if (m.open) for (Mod.Opt o : m.opts) {
-                    add(c, new Row(m, o, t, x, y, COLW));
-                    y += height(o);
+                float[] a = anim.computeIfAbsent(m, k -> new float[]{m.open ? 1 : 0, m.on ? 1 : 0});
+                a[0] += ((m.open ? 1 : 0) - a[0]) * Math.min(1, dt * 14);
+                a[1] += ((m.on ? 1 : 0) - a[1]) * Math.min(1, dt * 12);
+                if (y >= low && y + MODH <= high) {
+                    R.round(c, x, y, COLW, MODH, 7, argb(ease * 0.96f, mix(0x0A0C11, 0x241B3D, a[1])));
+                    R.text(c, m.title, x + 10, y + 9, 10, argb(ease, mix(0x9AA0AE, 0xFFFFFF, a[1])));
+                    if (a[1] > 0.03f) R.round(c, x + COLW - 28, y + 7, 4, (int) (14 * a[1]), 2, argb(ease, THEME));
+                    if (m.opts.length > 0) for (int d = 0; d < 3; d++)
+                        R.round(c, x + COLW - 16, y + 7 + d * 6, 4, 4, 2, argb(ease, m.open ? THEME : 0xCFD3DC));
+                    rows.add(new Row(m, null, x, y, MODH));
                 }
-                y += 3;
+                y += MODH;
+                int shown = 0;
+                for (Mod.Opt o : m.opts) shown += optH(o);
+                int limit = y + Math.round(shown * a[0]);
+                if (a[0] > 0.02f) for (Mod.Opt o : m.opts) {
+                    int h = optH(o);
+                    if (y >= low && y + h <= Math.min(high, limit)) {
+                        option(c, o, x, y, ease * a[0]);
+                        if (m.open) rows.add(new Row(m, o, x, y, h));
+                    }
+                    y += h;
+                }
+                y = limit - (a[0] > 0.02f ? 0 : Math.round(shown * a[0])) + 4;
             }
         }
         c.getMatrices().popMatrix();
     }
 
-    private void add(DrawContext c, Row r) {
-        if (r.y < top + HEAD || r.y + r.h() > top + panelH) return;
-        rows.add(r);
-        if (r.o == null) {
-            box(c, r.x, r.y, r.w, r.h(), BOX);
-            text(c, r.m.title, r.x + 8, r.y + 6, r.w - 32, r.m.on ? 0xFFFFFFFF : 0xFF9AA0AE);
-            if (r.m.on) Draw.round(c, r.x + r.w - 22, r.y + 5, r.x + r.w - 19, r.y + 15, 1, THEME);
-            if (r.m.opts.length > 0) c.drawTextWithShadow(textRenderer, "\u2699", r.x + r.w - 13, r.y + 6, r.m.open ? THEME : 0xFFCFD3DC);
+    private void option(DrawContext c, Mod.Opt o, int x, int y, float a) {
+        R.round(c, x + 3, y + 1, COLW - 6, optH(o) - 2, 6, argb(a * 0.9f, 0x0F1218));
+        R.text(c, o.name, x + 10, y + 7, 9, argb(a, 0xD8DCE4));
+        if (o.values != null) {
+            String v = o.values[(int) o.v];
+            int rgb = o.isColor ? Colors.get((int) o.v, 0) & 0xFFFFFF : THEME;
+            R.text(c, v, x + COLW - 10 - R.width(v, 9), y + 7, 9, argb(a, rgb));
             return;
         }
-        c.fill(r.x, r.y, r.x + r.w, r.y + r.h(), BOX);
-        if (r.o.values != null) {
-            text(c, r.o.name, r.x + 8, r.y + 4, 34, 0xFFD8DCE4);
-            String v = textRenderer.trimToWidth(r.o.values[(int) r.o.v], 50);
-            text(c, v, r.x + r.w - 8 - textRenderer.getWidth(v), r.y + 4, 52,
-                    r.o.isColor ? Colors.get((int) r.o.v, 0) : THEME);
-            return;
-        }
-        String v = String.format(r.o.max > 9 ? "%.0f" : "%.2f", r.o.v);
-        text(c, r.o.name, r.x + 8, r.y + 3, r.w - 46, 0xFFD8DCE4);
-        text(c, v, r.x + r.w - 8 - textRenderer.getWidth(v), r.y + 3, 40, 0xFFF1F3F8);
-        double k = (r.o.v - r.o.min) / (r.o.max - r.o.min);
-        int sx = r.x + 8, sw = r.w - 16, sy = r.y + 16, knob = sx + (int) (sw * k);
-        c.fill(sx, sy, sx + sw, sy + 2, 0xFF242731);
-        c.fill(sx, sy, knob, sy + 2, THEME);
-        Draw.round(c, knob - 3, sy - 2, knob + 3, sy + 4, 3, 0xFFF6F7FF);
-    }
-
-    private void text(DrawContext c, String s, int x, int y, int max, int color) {
-        c.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(s, max), x, y, color);
+        String v = String.format(Locale.ROOT, o.max > 9 ? "%.0f" : "%.2f", o.v);
+        R.text(c, v, x + COLW - 10 - R.width(v, 9), y + 7, 9, argb(a, 0xF1F3F8));
+        double k = (o.v - o.min) / (o.max - o.min);
+        int sx = x + 10, sw = COLW - 20, knob = sx + (int) (sw * k);
+        R.round(c, sx, y + 22, sw, 4, 2, argb(a, 0x242731));
+        R.round(c, sx, y + 22, knob - sx, 4, 2, argb(a, THEME));
+        R.round(c, knob - 5, y + 19, 10, 10, 5, argb(a, 0xF6F7FF));
     }
 
     private void slide(Row r, double mx) {
-        double k = Math.max(0, Math.min(1, (mx - r.x - 8) / (r.w - 16)));
+        double k = Math.max(0, Math.min(1, (mx - r.x - 10) / (COLW - 20)));
         r.o.v = r.o.min + k * (r.o.max - r.o.min);
+        if (r.m == Mod.SLOT) r.o.v = Math.round(r.o.v);
     }
 
     @Override
+    public void close() { if (closingAt == 0) closingAt = System.currentTimeMillis(); }
+
+    @Override
     public boolean mouseClicked(Click click, boolean doubled) {
-        double x = click.x() / ui, y = click.y() / ui;
+        double x = click.x() * scale, y = click.y() * scale;
         press = slide = null;
         moved = false;
         startX = x;
@@ -142,11 +160,11 @@ public class Menu extends Screen {
 
     @Override
     public boolean mouseDragged(Click click, double dx, double dy) {
-        double x = click.x() / ui, y = click.y() / ui;
+        double x = click.x() * scale, y = click.y() * scale;
         if (slide == null && !moved && press != null && press.o != null && press.o.values == null
-                && Math.abs(x - startX) > 3 && Math.abs(x - startX) > Math.abs(y - startY)) slide = press;
+                && Math.abs(x - startX) > 4 && Math.abs(x - startX) > Math.abs(y - startY)) slide = press;
         if (slide != null) { slide(slide, x); return true; }
-        if (Math.abs(y - startY) > 4) moved = true;
+        if (Math.abs(y - startY) > 6) moved = true;
         if (moved && dragCol >= 0) scroll[dragCol] -= y - lastY;
         lastY = y;
         return true;
@@ -154,32 +172,31 @@ public class Menu extends Screen {
 
     @Override
     public boolean mouseReleased(Click click) {
-        double x = click.x() / ui;
-        if (slide == null && !moved && press != null) {
-            if (press.o == null) {
-                if (press.m.opts.length > 0 && x > press.x + press.w - 18) press.m.open = !press.m.open;
-                else press.m.flip();
-            } else if (press.o.values != null) {
-                press.o.v = ((int) press.o.v + 1) % press.o.values.length;
-                if (press.m == Mod.AURA && press.o.name.equals("Look") && press.o.v == 2) {
-                    press = slide = null;
+        double x = click.x() * scale;
+        Row r = press;
+        boolean tap = slide == null && !moved && r != null;
+        press = slide = null;
+        if (tap) {
+            if (r.o == null) {
+                if (r.m.opts.length > 0 && x > r.x + COLW - 24) r.m.open = !r.m.open;
+                else r.m.flip();
+            } else if (r.o.values != null) {
+                r.o.v = ((int) r.o.v + 1) % r.o.values.length;
+                if (r.m == Mod.AURA && r.o.name.equals("Look") && r.o.v == 2) {
                     Mod.save();
                     client.setScreen(new RotationScreen(this));
                     return true;
                 }
-            }
-            else slide(press, x);
-            if (press.o != null && press.m == Mod.SLOT) press.o.v = Math.round(press.o.v);
+            } else slide(r, x);
         }
-        press = slide = null;
         Mod.save();
         return true;
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
-        int t = (int) Math.floor((mx / ui - left) / (COLW + GAP));
-        if (t >= 0 && t < 5) scroll[t] -= vertical * 20;
+        int t = (int) Math.floor((mx * scale - left) / (COLW + GAP));
+        if (t >= 0 && t < 5) scroll[t] -= vertical * 28;
         return true;
     }
 

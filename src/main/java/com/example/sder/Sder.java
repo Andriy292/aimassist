@@ -27,6 +27,7 @@ public class Sder implements ClientModInitializer {
         KeyBinding aim = key("aim", GLFW.GLFW_KEY_R);
         KeyBinding trigger = key("trigger", GLFW.GLFW_KEY_G);
         KeyBinding aura = key("aura", GLFW.GLFW_KEY_K);
+        KeyBinding crystal = key("crystal", GLFW.GLFW_KEY_UNKNOWN);   // назначается в управлении
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.currentScreen instanceof TitleScreen) mc.setScreen(new TitleMenu());
@@ -34,6 +35,7 @@ public class Sder implements ClientModInitializer {
             while (aim.wasPressed()) Mod.AIM.flip();
             while (trigger.wasPressed()) Mod.TRIGGER.flip();
             while (aura.wasPressed()) Mod.AURA.flip();
+            while (crystal.wasPressed()) Mod.CRYSTAL.flip();
             if (mc.player == null || mc.world == null || mc.interactionManager == null) return;
             Features.tick(mc);
         });
