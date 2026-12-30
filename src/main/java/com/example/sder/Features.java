@@ -308,12 +308,18 @@ public class Features {
         p.setPitch(p.getPitch() + (pitch - p.getPitch()) * k);
     }
 
+    private static int totemWait = 0;
+
     private static void totem(MinecraftClient mc, ClientPlayerEntity p) {
+        if (totemWait > 0) { totemWait--; return; }
         if (p.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) return;
+        // не трогаем открытые контейнеры и предмет, который держит курсор
+        if (p.currentScreenHandler != p.playerScreenHandler || !p.currentScreenHandler.getCursorStack().isEmpty()) return;
         for (int i = 0; i < 36; i++) {
             if (!p.getInventory().getStack(i).isOf(Items.TOTEM_OF_UNDYING)) continue;
             mc.interactionManager.clickSlot(p.playerScreenHandler.syncId,
                     i < 9 ? 36 + i : i, 40, SlotActionType.SWAP, p);
+            totemWait = 12;     // ждём, пока игра обновит слот
             return;
         }
     }

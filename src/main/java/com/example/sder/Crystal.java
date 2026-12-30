@@ -9,6 +9,8 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
+import net.minecraft.text.Text;
 import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
@@ -40,12 +42,41 @@ public class Crystal {
                         a.add((i | bit) & 1, ((i | bit) >> 1) & 1, ((i | bit) >> 2) & 1), 0xFFF06ACD);
     }
 
+    private static long saidAt = 0;
+
+    private static void say(ClientPlayerEntity p, String why) {
+        if (System.currentTimeMillis() - saidAt < 1500) return;
+        saidAt = System.currentTimeMillis();
+        p.sendMessage(Text.literal("Crystal: " + why), true);
+    }
+
+    private static int hotbar(ClientPlayerEntity p, Item item) {
+        for (int i = 0; i < 9; i++) if (p.getInventory().getStack(i).isOf(item)) return i;
+        return -1;
+    }
+
+    private static boolean inReach(ClientPlayerEntity p, Vec3d v) {
+        double r = Mod.CRYSTAL.opt(0);
+        return p.getEyePos().squaredDistanceTo(v) <= r * r;
+    }
+
+    private static boolean free(MinecraftClient mc, BlockPos b) {
+        return mc.world.getOtherEntities(null, new Box(b)).isEmpty();
+    }
+
+    private static void click(MinecraftClient mc, Hand hand, BlockPos b) {
+        Vec3d top = Vec3d.ofCenter(b).add(0, 0.5, 0);
+        mc.interactionManager.interactBlock(mc.player, hand, new BlockHitResult(top, Direction.UP, b, false));
+        mc.player.swingHand(hand);
+        wait = (int) Mod.CRYSTAL.opt(1);
+    }
+
     public static void tick(MinecraftClient mc) {
         ClientPlayerEntity p = mc.player;
         if (wait > 0) { wait--; return; }
-        double range = Mod.CRYSTAL.opt(0);
+        if (p.getHealth() + p.getAbsorptionAmount() <= Mod.CRYSTAL.opt(3)) { say(p, "мало HP, стою"); return; }
         LivingEntity target = null;
-        double best = 10 * 10;
+        double best = 8 * 8;
         for (Entity e : mc.world.getEntities()) {
             if (e == p || !(e instanceof LivingEntity l) || !l.isAlive()) continue;
             boolean ok = Mod.PLAYERS.on && e instanceof PlayerEntity || Mod.MOBS.on && e instanceof MobEntity;
@@ -53,45 +84,56 @@ public class Crystal {
         }
         if (target == null) return;
 
-        // 1. взорвать кристалл рядом с целью (но не вплотную к себе)
+        // 1. взорвать кристалл рядом с целью
         for (Entity e : mc.world.getEntities()) {
             if (!(e instanceof EndCrystalEntity) || e.squaredDistanceTo(target) > 36) continue;
-            if (p.squaredDistanceTo(e) > range * range || p.squaredDistanceTo(e) < 6) continue;
+            if (!inReach(p, e.getBoundingBox().getCenter()) || p.squaredDistanceTo(e) < 4) continue;
             mc.interactionManager.attackEntity(p, e);
             p.swingHand(Hand.MAIN_HAND);
             wait = (int) Mod.CRYSTAL.opt(1);
             return;
         }
 
-        // 2. поставить новый
-        Hand hand = Hand.OFF_HAND;
-        if (!p.getOffHandStack().isOf(Items.END_CRYSTAL)) {
-            int slot = -1;
-            for (int i = 0; i < 9; i++) if (p.getInventory().getStack(i).isOf(Items.END_CRYSTAL)) { slot = i; break; }
-            if (slot < 0) return;
-            p.getInventory().setSelectedSlot(slot);
-            hand = Hand.MAIN_HAND;
-        }
-        BlockPos base = null;
-        double near = 25;
-        BlockPos at = target.getBlockPos();
+        boolean off = p.getOffHandStack().isOf(Items.END_CRYSTAL);
+        int crystal = hotbar(p, Items.END_CRYSTAL);
+        if (!off && crystal < 0) { say(p, "нет кристаллов в хотбаре"); return; }
+
+        // 2. готовый обсидиан или бедрок возле цели
+        BlockPos base = null, at = target.getBlockPos();
+        double near = 30;
         for (BlockPos b : BlockPos.iterate(at.add(-3, -2, -3), at.add(3, 0, 3))) {
-            var state = mc.world.getBlockState(b);
-            if (!state.isOf(Blocks.OBSIDIAN) && !state.isOf(Blocks.BEDROCK)) continue;
-            if (!mc.world.getBlockState(b.up()).isAir()) continue;
+            var st = mc.world.getBlockState(b);
+            if (!st.isOf(Blocks.OBSIDIAN) && !st.isOf(Blocks.BEDROCK)) continue;
+            if (!mc.world.getBlockState(b.up()).isAir() || !free(mc, b.up())) continue;
             Vec3d top = Vec3d.ofCenter(b).add(0, 0.5, 0);
-            double self = p.squaredDistanceTo(top);
-            if (self > range * range || self < 6) continue;
-            if (!mc.world.getOtherEntities(null, new Box(b.up()).stretch(0, 1, 0)).isEmpty()) continue;
+            if (!inReach(p, top) || p.squaredDistanceTo(top) < 2) continue;
             double d = target.squaredDistanceTo(top);
             if (d < near) { near = d; base = b.toImmutable(); }
         }
-        if (base == null) return;
-        shown = base;
-        shownAt = System.currentTimeMillis();
-        Vec3d top = Vec3d.ofCenter(base).add(0, 0.5, 0);
-        mc.interactionManager.interactBlock(p, hand, new BlockHitResult(top, Direction.UP, base, false));
-        p.swingHand(hand);
-        wait = (int) Mod.CRYSTAL.opt(1);
+        if (base != null) {
+            if (!off) p.getInventory().setSelectedSlot(crystal);
+            shown = base;
+            shownAt = System.currentTimeMillis();
+            click(mc, off ? Hand.OFF_HAND : Hand.MAIN_HAND, base);
+            return;
+        }
+
+        // 3. обсидиана рядом нет: ставим сами на уровне ног цели
+        if (Mod.CRYSTAL.opt(2) != 0) { say(p, "рядом нет обсидиана"); return; }
+        int obsidian = hotbar(p, Items.OBSIDIAN);
+        if (obsidian < 0) { say(p, "нет обсидиана в хотбаре"); return; }
+        near = 30;
+        BlockPos spot = null;
+        for (BlockPos b : BlockPos.iterate(at.add(-2, -1, -2), at.add(2, 0, 2))) {
+            if (!mc.world.getBlockState(b).isReplaceable() || mc.world.getBlockState(b.down()).isReplaceable()) continue;
+            if (!mc.world.getBlockState(b.up()).isAir() || !free(mc, b) || !free(mc, b.up())) continue;
+            Vec3d c = Vec3d.ofCenter(b);
+            if (!inReach(p, c) || p.squaredDistanceTo(c) < 2) continue;
+            double d = target.squaredDistanceTo(c);
+            if (d < near) { near = d; spot = b.toImmutable(); }
+        }
+        if (spot == null) { say(p, "некуда ставить или далеко"); return; }
+        p.getInventory().setSelectedSlot(obsidian);
+        click(mc, Hand.MAIN_HAND, spot.down());
     }
 }
