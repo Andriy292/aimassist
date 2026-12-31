@@ -34,6 +34,42 @@ public class Config {
     public double auraRange = 3.0;           // в блоках
     public double auraFov = 360;
 
+    public boolean crystalEnabled = false;   // Crystal Aura
+    public boolean crystalAwait = true;
+    public int crystalSequential = 1;        // 0 = Off, 1 = Strong
+    public int crystalRotate = 1;            // 0 = Off, 1 = Silent, 2 = Instant
+    public int crystalTargetLogic = 0;       // 0 = Distance, 1 = Health
+    public double crystalTargetRange = 10.0;
+    public int crystalInteract = 0;          // 0 = Default, 1 = Strict
+    public double crystalPlaceDelay = 0;
+    public double crystalPlaceRange = 5.0;
+    public double crystalPlaceWallRange = 3.5;
+    public boolean crystalInhibit = true;
+    public double crystalBreakDelay = 0;
+    public double crystalBreakRange = 5.0;
+    public double crystalBreakWallRange = 3.5;
+    public double crystalMinDamage = 6.0;
+    public double crystalMaxSelfDamage = 10.0;
+    public boolean crystalOverrideSelf = true;
+    public boolean crystalSacrificeTotem = true;
+    public boolean crystalArmorBreaker = true;
+    public double crystalArmorScale = 5.0;
+    public double crystalFacePlaceHp = 5.0;
+    public boolean crystalIgnoreTerrain = true;
+    public int crystalSwitch = 1;            // 0 = NONE, 1 = NORMAL, 2 = SILENT, 3 = INVENTORY
+    public int crystalAntiWeakness = 2;      // 0 = NONE, 1 = NORMAL, 2 = SILENT, 3 = INVENTORY
+    public boolean crystalPauseMining = true;
+    public boolean crystalPauseEating = true;
+    public boolean crystalPauseInventory = false;
+    public double crystalPauseHp = 8.0;
+    public boolean crystalPlaceFailsafe = true;
+    public boolean crystalBreakFailsafe = true;
+    public double crystalMaxAttempts = 5;
+    public int crystalSwing = 1;             // 0 = Both, 1 = Place, 2 = Break, 3 = ServerSide
+    public boolean crystalRender = true;
+    public double crystalRenderHoldMs = 500;
+    public int crystalColor = 9;             // Pink default
+
     public boolean targetHud = true;
     public boolean hitboxEnabled = false;    // Hitboxes: увеличенный хитбокс игроков (видно на F3+B)
     public double hitboxWidth = 0.3;
@@ -139,6 +175,27 @@ public class Config {
         c.cps = cl(c.cps, 1, 20, 10);
         c.auraRange = cl(c.auraRange, 1, 6, 3.0);
         c.auraFov = cl(c.auraFov, 30, 360, 360);
+        c.crystalTargetRange = cl(c.crystalTargetRange, 1, 15, 10.0);
+        c.crystalPlaceDelay = cl(c.crystalPlaceDelay, 0, 20, 0);
+        c.crystalPlaceRange = cl(c.crystalPlaceRange, 1, 6, 5.0);
+        c.crystalPlaceWallRange = cl(c.crystalPlaceWallRange, 0, 6, 3.5);
+        c.crystalBreakDelay = cl(c.crystalBreakDelay, 0, 20, 0);
+        c.crystalBreakRange = cl(c.crystalBreakRange, 1, 6, 5.0);
+        c.crystalBreakWallRange = cl(c.crystalBreakWallRange, 0, 6, 3.5);
+        c.crystalMinDamage = cl(c.crystalMinDamage, 1, 20, 6.0);
+        c.crystalMaxSelfDamage = cl(c.crystalMaxSelfDamage, 1, 20, 10.0);
+        c.crystalArmorScale = cl(c.crystalArmorScale, 0, 40, 5.0);
+        c.crystalFacePlaceHp = cl(c.crystalFacePlaceHp, 0, 20, 5.0);
+        c.crystalPauseHp = cl(c.crystalPauseHp, 2, 10, 8.0);
+        c.crystalMaxAttempts = cl(c.crystalMaxAttempts, 1, 30, 5);
+        c.crystalRenderHoldMs = cl(c.crystalRenderHoldMs, 100, 1000, 500);
+        if (c.crystalSequential < 0 || c.crystalSequential > 1) c.crystalSequential = 1;
+        if (c.crystalRotate < 0 || c.crystalRotate > 2) c.crystalRotate = 1;
+        if (c.crystalTargetLogic < 0 || c.crystalTargetLogic > 1) c.crystalTargetLogic = 0;
+        if (c.crystalInteract < 0 || c.crystalInteract > 1) c.crystalInteract = 0;
+        if (c.crystalSwitch < 0 || c.crystalSwitch > 3) c.crystalSwitch = 1;
+        if (c.crystalAntiWeakness < 0 || c.crystalAntiWeakness > 3) c.crystalAntiWeakness = 2;
+        if (c.crystalSwing < 0 || c.crystalSwing > 3) c.crystalSwing = 1;
         c.hitVolume = cl(c.hitVolume, 0, 2, 1.0);
         c.xrayRadius = cl(c.xrayRadius, 6, 24, 16);
         c.trailLength = cl(c.trailLength, 10, 100, 40);
@@ -198,6 +255,7 @@ public class Config {
             I.fpsBoost = false;
             I.bridgeEnabled = false;
             I.elytraTarget = false;
+            I.crystalEnabled = false;
         }
     }
 

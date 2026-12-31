@@ -46,6 +46,7 @@ public class AimAssistMod implements ClientModInitializer {
             Modules.run("AutoBridge", () -> AutoBridge.tick(mc));
             Modules.run("AimAssist", () -> AimAssist.tick(mc));
             Modules.run("Aura", () -> Aura.tick(mc));
+            Modules.run("CrystalAura", () -> CrystalAura.tick(mc));
             Modules.run("ElytraTarget", () -> ElytraTarget.tick(mc));
             Modules.run("AutoBamboo", () -> AutoBamboo.tick(mc));
             Modules.run("TriggerBot", () -> TriggerBot.tick(mc));

@@ -92,7 +92,8 @@ public class Esp {
     // ---------------------------------------------------------------- камера кадра
     public static void capture() {
         Config cfg = Config.I;
-        if (!cfg.overlay || !(cfg.espEnabled || cfg.espItems || cfg.chinaHat || cfg.skeleton || cfg.trail || cfg.xray)) {
+        boolean wantCrystal = cfg.crystalEnabled && cfg.crystalRender;
+        if (!cfg.overlay || !(cfg.espEnabled || cfg.espItems || cfg.chinaHat || cfg.skeleton || cfg.trail || cfg.xray || wantCrystal)) {
             have = false;
             return;
         }
@@ -137,7 +138,8 @@ public class Esp {
         if (!have) return;
         have = false;
         if (mc.world == null || mc.player == null || mc.options.hudHidden) return;
-        if (!(c.espEnabled || c.espItems || c.chinaHat || c.skeleton || c.trail || c.xray)) return;
+        boolean wantCrystal = c.crystalEnabled && c.crystalRender;
+        if (!(c.espEnabled || c.espItems || c.chinaHat || c.skeleton || c.trail || c.xray || wantCrystal)) return;
 
         Window w = mc.getWindow();
         sw = w.getScaledWidth();
@@ -151,6 +153,7 @@ public class Esp {
         try {
             if (c.chinaHat) drawHats(mc, c, td);
             if (c.xray) drawXray();
+            if (wantCrystal) drawCrystals(c);
             if (c.trail) drawTrail(mc, c, td);
             if (c.espEnabled || c.skeleton) drawEntities(mc, c, td);
             if (c.espItems) drawItems(mc, c, td);
@@ -158,6 +161,20 @@ public class Esp {
 
         drawCtx = null;
         drawLabels(ctx, mc, c);
+    }
+
+    private static void drawCrystals(Config c) {
+        long now = System.currentTimeMillis();
+        long holdMs = Math.max(100L, (long) c.crystalRenderHoldMs);
+        int col = Colors.get(c.crystalColor, 0.0f);
+        for (java.util.Map.Entry<net.minecraft.util.math.BlockPos, Long> e : new ArrayList<>(CrystalAura.renderPositions().entrySet())) {
+            long elapsed = now - e.getValue();
+            if (elapsed > holdMs) continue;
+            net.minecraft.util.math.BlockPos pos = e.getKey();
+            bx1 = pos.getX() - 0.002; by1 = pos.getY() - 0.002; bz1 = pos.getZ() - 0.002;
+            bx2 = pos.getX() + 1.002; by2 = pos.getY() + 1.002; bz2 = pos.getZ() + 1.002;
+            box3d(col);
+        }
     }
 
     // ---------------------------------------------------------------- X-Ray

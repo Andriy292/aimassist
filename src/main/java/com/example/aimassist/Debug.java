@@ -15,6 +15,7 @@ public class Debug {
     public static String chat = "";
     public static String bridge = "";
     public static String aura = "";
+    public static String crystal = "";
     public static String elytra = "";
 
     public static void hud(DrawContext ctx, float td) {
@@ -28,6 +29,7 @@ public class Debug {
         if (c.oreEnabled) lines.add("ORE: " + ore);
         if (c.bridgeEnabled) lines.add("BRIDGE: " + bridge);
         if (c.auraEnabled && !c.auraCamera()) lines.add("AURA: " + aura);
+        if (c.crystalEnabled) lines.add("CRYSTAL: " + crystal);
         if (c.elytraTarget) lines.add("ELYTRA: " + elytra);
         if (c.chatCoords) lines.add("CHAT: " + chat);
         if (lines.isEmpty()) return;
