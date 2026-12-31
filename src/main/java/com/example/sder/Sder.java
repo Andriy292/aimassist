@@ -37,6 +37,7 @@ public class Sder implements ClientModInitializer {
             while (aura.wasPressed()) Mod.AURA.flip();
             while (crystal.wasPressed()) Mod.CRYSTAL.flip();
             if (mc.player == null || mc.world == null || mc.interactionManager == null) return;
+            Sounds.tick(mc);
             Features.tick(mc);
         });
 

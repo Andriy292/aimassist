@@ -13,8 +13,11 @@ import java.util.Map;
 /** Свой гладкий рендер: круги и буквы считаются Paint один раз в текстуры. Координаты в пикселях экрана. */
 public class R {
     private static final Map<String, Identifier> cache = new HashMap<>();
-    private static final String CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.abcdefghijklmnopqrstuvwxyz";
+    private static final String CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.abcdefghijklmnopqrstuvwxyz"
+            + Paint.CYR + Paint.CYR.toLowerCase() + "ё";
     private static int next = 0;
+    /** Во сколько раз координаты меню увеличиваются на экране: текстуры делаем сразу такого размера. */
+    public static float k = 1;
 
     private static Identifier upload(Paint p) {
         NativeImage img = new NativeImage(p.w, p.h, false);
@@ -29,7 +32,7 @@ public class R {
     }
 
     private static Identifier circle(int r) {
-        return cache.computeIfAbsent("c" + r, k -> {
+        return cache.computeIfAbsent("c" + r, key -> {
             Paint p = new Paint(r * 2, r * 2);
             p.line(r, r, r, r, r, 0xFFFFFF, 1);
             return upload(p);
@@ -41,24 +44,55 @@ public class R {
         r = Math.min(r, Math.min(w, h) / 2);
         if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
         if (r < 1) { c.fill(x, y, x + w, y + h, color); return; }
-        Identifier id = circle(r);
+        int big = Math.max(1, Math.round(r * k));
+        Identifier id = circle(big);
         for (int i = 0; i < 4; i++) {
             int cx = i % 2 == 0 ? x : x + w - r, cy = i < 2 ? y : y + h - r;
-            c.drawTexture(RenderPipelines.GUI_TEXTURED, id, cx, cy, (i % 2) * r, (i / 2) * r, r, r, r * 2, r * 2, color);
+            c.drawTexture(RenderPipelines.GUI_TEXTURED, id, cx, cy, (i % 2) * big, (i / 2) * big, r, r, big, big,
+                    big * 2, big * 2, color);
         }
         c.fill(x + r, y, x + w - r, y + r, color);
         c.fill(x, y + r, x + w, y + h - r, color);
         c.fill(x + r, y + h - r, x + w - r, y + h, color);
     }
 
-    private static int cell(int size) { return size + 4; }
+    /** Карточка с диагональным градиентом (справа сверху c1, слева снизу c2). */
+    public static void gradient(DrawContext c, int x, int y, int w, int h, int r, int c1, int c2, float alpha) {
+        int bw = Math.max(1, Math.round(w * k)), bh = Math.max(1, Math.round(h * k));
+        float br = r * k;
+        Identifier id = cache.computeIfAbsent("g" + bw + "x" + bh + ":" + c1 + ":" + c2, key -> {
+            NativeImage img = new NativeImage(bw, bh, false);
+            for (int j = 0; j < bh; j++)
+                for (int i = 0; i < bw; i++) {
+                    double qx = Math.abs(i + 0.5 - bw / 2.0) - (bw / 2.0 - br), qy = Math.abs(j + 0.5 - bh / 2.0) - (bh / 2.0 - br);
+                    double d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - br;
+                    int a = (int) (255 * Math.max(0, Math.min(1, 0.5 - d)));
+                    float t = Math.max(0, Math.min(1, ((bw - i) / (float) bw + j / (float) bh) / 2 * 1.5f - 0.25f));
+                    int red = (int) (((c1 >> 16) & 255) * (1 - t) + ((c2 >> 16) & 255) * t);
+                    int g = (int) (((c1 >> 8) & 255) * (1 - t) + ((c2 >> 8) & 255) * t);
+                    int b = (int) ((c1 & 255) * (1 - t) + (c2 & 255) * t);
+                    img.setColorArgb(i, j, a << 24 | red << 16 | g << 8 | b);
+                }
+            Identifier made = Identifier.of("sderalpha", "r" + next++);
+            var tex = new NativeImageBackedTexture(() -> "sder", img);
+            MinecraftClient.getInstance().getTextureManager().registerTexture(made, tex);
+            tex.upload();
+            return made;
+        });
+        c.drawTexture(RenderPipelines.GUI_TEXTURED, id, x, y, 0, 0, w, h, bw, bh, bw, bh,
+                (int) (Math.max(0, Math.min(1, alpha)) * 255) << 24 | 0xFFFFFF);
+    }
+
+    private static final int COLS = 16;
 
     private static Identifier font(int size) {
-        return cache.computeIfAbsent("f" + size, k -> {
-            int n = cell(size);
-            Paint p = new Paint(n * CHARS.length(), n);
-            for (int i = 0; i < CHARS.length(); i++)
-                p.text(String.valueOf(CHARS.charAt(i)), i * n + 2, 2, size, Math.max(1.3f, size * 0.14f), 0xFFFFFF);
+        return cache.computeIfAbsent("f" + size, key -> {
+            int n = size + 4;
+            Paint p = new Paint(n * COLS, n * ((CHARS.length() + COLS - 1) / COLS));
+            for (int i = 0; i < CHARS.length(); i++) {
+                char ch = CHARS.charAt(i);
+                p.text(String.valueOf(ch), (i % COLS) * n + 2, (i / COLS) * n + 2, size, Math.max(1.2f, size * 0.135f), 0xFFFFFF);
+            }
             return upload(p);
         });
     }
@@ -67,14 +101,20 @@ public class R {
 
     public static void text(DrawContext c, String s, int x, int y, int size, int color) {
         if ((color >>> 24) < 8) return;
-        Identifier id = font(size);
-        int n = cell(size);
-        float pos = x;
+        int big = Math.max(5, Math.round(size * k)), n = big + 4;
+        float scale = size / (float) big;
+        Identifier id = font(big);
+        int tw = n * COLS, th = n * ((CHARS.length() + COLS - 1) / COLS);
+        c.getMatrices().pushMatrix();
+        c.getMatrices().translate(x, y);
+        c.getMatrices().scale(scale, scale);
+        float pos = 0;
         for (char ch : s.toCharArray()) {
             int i = CHARS.indexOf(ch);
-            if (i >= 0) c.drawTexture(RenderPipelines.GUI_TEXTURED, id, Math.round(pos) - 2, y - 2, i * n, 0, n, n,
-                    n * CHARS.length(), n, color);
-            pos += size * 0.92f;
+            if (i >= 0) c.drawTexture(RenderPipelines.GUI_TEXTURED, id, Math.round(pos) - 2, -2,
+                    (i % COLS) * n, (i / COLS) * n, n, n, tw, th, color);
+            pos += Paint.textWidth(String.valueOf(ch), big) + big * 0.2f;
         }
+        c.getMatrices().popMatrix();
     }
 }

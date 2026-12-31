@@ -42,8 +42,9 @@ public class Visuals {
                 mc.world.addParticleClient(type, false, false, l.getX(), l.getY() + l.getHeight() * 0.6, l.getZ(),
                         Math.random() - 0.5, Math.random() * 0.5, Math.random() - 0.5);
         }
-        if (!Mod.HITSOUND.on) return;
-        int s = (int) Mod.HITSOUND.opt(0);
+        Sounds.hit(l);
+        if (!Mod.HITSOUND.on || Mod.HITSOUND.opt(0) == 0) return;
+        int s = (int) Mod.HITSOUND.opt(0) - 1;
         mc.player.playSound(s == 0 ? SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP
                 : s == 1 ? SoundEvents.ENTITY_ARROW_HIT_PLAYER : SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), 0.7f, 1.3f);
     }
