@@ -27,7 +27,6 @@ public class TitleMenu extends PinkScreen {
         float x = (p.w - Paint.textWidth(t, size)) / 2;
         p.text(t, x, y + size * 0.06f, size, size * 0.27f, 0x7A1050);
         p.text(t, x, y, size, size * 0.22f, 0xFF5FBF);
-        p.text(t, x, y - size * 0.02f, size, size * 0.07f, 0xFFC8EC);
         float s = p.h * 0.035f;
         p.text("V9 ALPHA", (p.w - Paint.textWidth("V9 ALPHA", s)) / 2, p.h * 0.255f, s, s * 0.15f, 0xFFD0EC);
     }

@@ -1,5 +1,7 @@
 package com.example.sder;
 
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.util.ActionResult;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -27,6 +29,14 @@ public class Sder implements ClientModInitializer {
         KeyBinding aim = key("aim", GLFW.GLFW_KEY_R);
         KeyBinding trigger = key("trigger", GLFW.GLFW_KEY_G);
         KeyBinding aura = key("aura", GLFW.GLFW_KEY_K);
+        KeyBinding zoom = key("zoom", GLFW.GLFW_KEY_Z);
+        KeyBinding dance = key("dance", GLFW.GLFW_KEY_X);
+        Extras.init();
+        // любой удар игрока (рукой или модулем): звук, Target HUD, частицы
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+            if (world.isClient()) Visuals.onHit(entity);
+            return ActionResult.PASS;
+        });
         KeyBinding crystal = key("crystal", GLFW.GLFW_KEY_UNKNOWN);   // назначается в управлении
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
@@ -35,6 +45,9 @@ public class Sder implements ClientModInitializer {
             while (aim.wasPressed()) Mod.AIM.flip();
             while (trigger.wasPressed()) Mod.TRIGGER.flip();
             while (aura.wasPressed()) Mod.AURA.flip();
+            while (dance.wasPressed()) Mod.DANCE.flip();
+            Extras.zoomKey = zoom.isPressed();
+            Extras.tick(mc);
             while (crystal.wasPressed()) Mod.CRYSTAL.flip();
             if (mc.player == null || mc.world == null || mc.interactionManager == null) return;
             Sounds.tick(mc);

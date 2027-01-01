@@ -232,7 +232,9 @@ public class Visuals {
         if (Mod.CRYSTAL.on) Crystal.render(c, mc);
         jumpRings(c, p);
         if (Mod.RADAR.on) radar(c, mc, p);
+        R.k = mc.getWindow().getFramebufferWidth() / (float) sw;
         hud(c, mc);
+        Extras.hud(c, mc);
         targetStuff(c, mc);
     }
 
@@ -341,8 +343,8 @@ public class Visuals {
             int y = 40;
             for (Mod m : Mod.values()) {
                 if (!m.on || m.tab.equals("Settings") || m == Mod.KEYBINDS || m == Mod.WATERMARK) continue;
-                Draw.round(c, 3, y - 2, 9 + mc.textRenderer.getWidth(m.title), y + 10, 4, 0xC00E0B12);
-                c.drawTextWithShadow(mc.textRenderer, m.title, 6, y, 0xFFF06ACD);
+                Draw.round(c, 3, y - 2, 10 + R.width(m.title, 7), y + 10, 4, 0xC00E0B12);
+                R.text(c, m.title, 6, y, 7, 0xFFF06ACD);
                 y += 13;
             }
         }
@@ -351,13 +353,13 @@ public class Visuals {
     private static void pills(DrawContext c, MinecraftClient mc, java.util.List<String> parts, int y) {
         if (parts.isEmpty()) return;
         int total = -3;
-        for (String s : parts) total += mc.textRenderer.getWidth(s) + 21;
+        for (String s : parts) total += R.width(s, 7) + 21;
         int x = (sw - total) / 2;
         for (String s : parts) {
-            int w = mc.textRenderer.getWidth(s) + 18;
+            int w = R.width(s, 7) + 18;
             Draw.round(c, x, y, x + w, y + 15, 5, 0xD00E0B12);
             Draw.round(c, x + 5, y + 5, x + 10, y + 10, 2, Mod.WATERMARK.color(0));
-            c.drawTextWithShadow(mc.textRenderer, s, x + 13, y + 4, 0xFFF0F0F0);
+            R.text(c, s, x + 13, y + 4, 7, 0xFFF0F0F0);
             x += w + 3;
         }
     }

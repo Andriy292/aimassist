@@ -13,7 +13,7 @@ public enum Mod {
     TRIGGER("Combat", "Trigger Bot"), CLICKER("Combat", "Auto Clicker", new Opt("CPS", 10, 1, 20)),
     TOTEM("Combat", "Auto Totem"),
     ESP("Visual", "ESP Box", Opt.color(2)), SKELETON("Visual", "ESP Skeleton", Opt.color(1)),
-    LINES("Visual", "ESP Line", Opt.color(6)), NAMETAG("Visual", "Nametags"), HPBAR("Visual", "ESP HP"), XRAY("Visual", "XRay", new Opt("Radius", 24, 8, 48)),
+    LINES("Visual", "ESP Line", Opt.color(6)), NAMETAG("Visual", "Nametags"), HPBAR("Visual", "ESP HP"), XRAY("Visual", "XRay", new Opt("Radius", 24, 8, 48), Opt.list("Ore", 0, "All", "Diamond", "Iron", "Gold", "Emerald", "Redstone", "Lapis", "Debris")),
     RADAR("World", "Radar"), HITFX("World", "Hit Particles", Opt.list("Type", 0, "Crit", "Magic", "Heart"), new Opt("Count", 8, 2, 30)),
     JUMPFX("World", "Jump Circle", Opt.color(0)),
     HAT("World", "China Hat", Opt.color(0)), TRAIL("World", "Trail", Opt.color(0), new Opt("Length", 40, 10, 100)),
@@ -24,7 +24,10 @@ public enum Mod {
     FPS("World", "FPS Counter"), PING("World", "Ping Counter"),
     SPEED("Misc", "Speed", new Opt("Speed", 0.35, 0.2, 1)), FLY("Misc", "Fly"),
     HIGHJUMP("Misc", "High Jump", new Opt("Power", 0.65, 0.45, 1.5)), SAFEWALK("Misc", "Safe Walk"),
-    BRIDGE("Misc", "Auto Bridge"), ORE("Misc", "Auto Ore", Opt.list("Ore", 0, "Diamond", "Iron", "Gold", "Coal", "Debris")), APPLE("Misc", "Auto Apple"), ARMOR("Misc", "Auto Armor"), BAMBOO("Misc", "Auto Bamboo"), SPRINT("Misc", "Auto Sprint"),
+    BRIDGE("Misc", "Auto Bridge"),
+    HITBOX("Combat", "Hitboxes", new Opt("Size", 0.3, 0.1, 1)), ZOOM("World", "Zoom", new Opt("Power", 3, 2, 8)),
+    DANCE("World", "Dance", new Opt("Speed", 1, 0.3, 3)), COORDS("World", "Chat Coords"), BOOST("World", "FPS Boost"),
+    DEBUG("Settings", "Debug HUD"), ORE("Misc", "Auto Ore", Opt.list("Ore", 0, "Diamond", "Iron", "Gold", "Coal", "Debris")), APPLE("Misc", "Auto Apple"), ARMOR("Misc", "Auto Armor"), BAMBOO("Misc", "Auto Bamboo"), SPRINT("Misc", "Auto Sprint"),
     SLOT("Settings", "Config Slot", new Opt("Slot", 1, 1, 5)), SAVE("Settings", "Save Slot"), LOAD("Settings", "Load Slot"),
     PLAYERS("Settings", "Target Players"), MOBS("Settings", "Target Mobs");
 
@@ -47,7 +50,7 @@ public enum Mod {
         this.tab = tab;
         this.title = title;
         this.opts = opts;
-        this.on = title.equals("Watermark") || title.startsWith("Target");
+        this.on = title.equals("Watermark") || title.equals("Kill Sound") || title.startsWith("Target");
     }
 
     public double opt(int i) { return opts[i].v; }

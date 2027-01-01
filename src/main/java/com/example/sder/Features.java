@@ -277,7 +277,6 @@ public class Features {
     }
 
     private static void hit(MinecraftClient mc, Entity e) {
-        Visuals.onHit(e);
         mc.interactionManager.attackEntity(mc.player, e);
         mc.player.swingHand(Hand.MAIN_HAND);
     }

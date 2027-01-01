@@ -29,6 +29,13 @@ public class XRay {
     private static BlockPos origin;
     private static int x;
 
+    private static final int[] FILTER = {0, 0xFF30E8FF, 0xFFE0B090, 0xFFFFE030, 0xFF40FF60, 0xFFFF4040, 0xFF4070FF, 0xFFA05030};
+
+    private static boolean wanted(int color) {
+        int f = (int) Mod.XRAY.opt(1);
+        return f == 0 || FILTER[f] == color;
+    }
+
     public static void tick(MinecraftClient mc) {
         int r = (int) Mod.XRAY.opt(0);
         if (origin == null) { origin = mc.player.getBlockPos(); x = -r; found.clear(); }
@@ -38,7 +45,7 @@ public class XRay {
                 for (int z = -r; z <= r; z++) {
                     m.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
                     Integer color = ORES.get(mc.world.getBlockState(m).getBlock());
-                    if (color != null) found.add(new Ore(m.toImmutable(), color));
+                    if (color != null && wanted(color)) found.add(new Ore(m.toImmutable(), color));
                 }
         if (x > r) {
             BlockPos at = mc.player.getBlockPos();

@@ -83,6 +83,7 @@ public class Crystal {
             if (ok && p.squaredDistanceTo(e) < best) { best = p.squaredDistanceTo(e); target = l; }
         }
         if (target == null) return;
+        Sounds.watch(target);
 
         // 1. взорвать кристалл рядом с целью
         for (Entity e : mc.world.getEntities()) {

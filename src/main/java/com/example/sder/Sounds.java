@@ -17,6 +17,12 @@ public class Sounds {
                 SoundEvent.of(Identifier.of("sderalpha", name)), 1f, 1f));
     }
 
+    /** Цель без прямого удара (кристалл): следим, не умрёт ли она. */
+    public static void watch(LivingEntity e) {
+        victim = e;
+        hitAt = System.currentTimeMillis();
+    }
+
     public static void hit(LivingEntity e) {
         victim = e;
         hitAt = System.currentTimeMillis();
@@ -25,12 +31,11 @@ public class Sounds {
 
     /** Каждый тик: умер тот, кого били, или умер сам игрок. */
     public static void tick(MinecraftClient mc) {
-        // удары рукой без ботов тоже запоминаем
-        if (mc.options.attackKey.isPressed() && mc.targetedEntity instanceof LivingEntity l && mc.player.handSwingTicks == 1) hit(l);
         boolean iDied = mc.player.getHealth() <= 0;
         if (iDied && !dead && Mod.KILLSOUND.on) play("kill");
         dead = iDied;
-        if (victim != null && System.currentTimeMillis() - hitAt < 5000 && victim.getHealth() <= 0) {
+        if (victim != null && System.currentTimeMillis() - hitAt < 5000
+                && (victim.isDead() || victim.getHealth() <= 0 || victim.deathTime > 0)) {
             if (Mod.KILLSOUND.on && !iDied) play("kill");
             victim = null;
         }

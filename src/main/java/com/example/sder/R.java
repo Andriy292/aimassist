@@ -13,8 +13,6 @@ import java.util.Map;
 /** Свой гладкий рендер: круги и буквы считаются Paint один раз в текстуры. Координаты в пикселях экрана. */
 public class R {
     private static final Map<String, Identifier> cache = new HashMap<>();
-    private static final String CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.abcdefghijklmnopqrstuvwxyz"
-            + Paint.CYR + Paint.CYR.toLowerCase() + "ё";
     private static int next = 0;
     /** Во сколько раз координаты меню увеличиваются на экране: текстуры делаем сразу такого размера. */
     public static float k = 1;
@@ -85,35 +83,39 @@ public class R {
 
     private static final int COLS = 16;
 
-    private static Identifier font(int size) {
-        return cache.computeIfAbsent("f" + size, key -> {
-            int n = size + 4;
-            Paint p = new Paint(n * COLS, n * ((CHARS.length() + COLS - 1) / COLS));
-            for (int i = 0; i < CHARS.length(); i++) {
-                char ch = CHARS.charAt(i);
-                p.text(String.valueOf(ch), (i % COLS) * n + 2, (i / COLS) * n + 2, size, Math.max(1.2f, size * 0.135f), 0xFFFFFF);
-            }
-            return upload(p);
+    private static Identifier font(int em) {
+        return cache.computeIfAbsent("f" + em, key -> {
+            int n = Glyphs.cell(em), count = Glyphs.CHARS.length();
+            NativeImage img = new NativeImage(n * COLS, n * ((count + COLS - 1) / COLS), true);
+            for (int i = 0; i < count; i++)
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                        img.setColorArgb((i % COLS) * n + x, (i / COLS) * n + y, Glyphs.sample(i, x, y, em) << 24 | 0xFFFFFF);
+            Identifier id = Identifier.of("sderalpha", "r" + next++);
+            var tex = new NativeImageBackedTexture(() -> "sder font", img);
+            MinecraftClient.getInstance().getTextureManager().registerTexture(id, tex);
+            tex.upload();
+            return id;
         });
     }
 
-    public static int width(String s, int size) { return (int) Paint.textWidth(s, size); }
+    public static int width(String s, int size) { return Math.round(Paint.textWidth(s, size)); }
 
     public static void text(DrawContext c, String s, int x, int y, int size, int color) {
         if ((color >>> 24) < 8) return;
-        int big = Math.max(5, Math.round(size * k)), n = big + 4;
-        float scale = size / (float) big;
-        Identifier id = font(big);
-        int tw = n * COLS, th = n * ((CHARS.length() + COLS - 1) / COLS);
+        int em = Math.max(6, Math.round(size * 1.3f * k)), n = Glyphs.cell(em);
+        float scale = size * 1.3f / em;
+        Identifier id = font(em);
+        int tw = n * COLS, th = n * ((Glyphs.CHARS.length() + COLS - 1) / COLS);
         c.getMatrices().pushMatrix();
         c.getMatrices().translate(x, y);
         c.getMatrices().scale(scale, scale);
         float pos = 0;
         for (char ch : s.toCharArray()) {
-            int i = CHARS.indexOf(ch);
-            if (i >= 0) c.drawTexture(RenderPipelines.GUI_TEXTURED, id, Math.round(pos) - 2, -2,
-                    (i % COLS) * n, (i / COLS) * n, n, n, tw, th, color);
-            pos += Paint.textWidth(String.valueOf(ch), big) + big * 0.2f;
+            int i = Glyphs.CHARS.indexOf(ch);
+            if (i >= 0) c.drawTexture(RenderPipelines.GUI_TEXTURED, id, Math.round(pos - 8f * em / 64),
+                    Math.round(-13.5f * em / 64), (i % COLS) * n, (i / COLS) * n, n, n, tw, th, color);
+            pos += Glyphs.advance(ch, em);
         }
         c.getMatrices().popMatrix();
     }

@@ -5,6 +5,7 @@ import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 
 import java.util.*;
@@ -29,7 +30,9 @@ public class Menu extends Screen {
             {"HPBAR", "Полоска здоровья", "рядом с целью"}, {"XRAY", "Показывает руды", "сквозь стены"},
             {"HITSOUND", "Свой звук удара", ""}, {"KILLSOUND", "Музыка когда убил", "или убили тебя"},
             {"BRIDGE", "Ставит блоки", "под ногами"}, {"ORE", "Сама идет к руде", "и копает"}, {"APPLE", "Ферма яблок", ""},
-            {"BAMBOO", "Бросает все зелья", "под ноги"}, {"ARMOR", "Надевает броню", "сама"}};
+            {"BAMBOO", "Бросает все зелья", "под ноги"},
+            {"HITBOX", "Большие хитбоксы", ""}, {"ZOOM", "Приближение", "кнопка Z"}, {"DANCE", "Танец", "кнопка X"},
+            {"COORDS", "Координаты из чата", ""}, {"BOOST", "Больше FPS", ""}, {"DEBUG", "Отладка на экране", ""}, {"ARMOR", "Надевает броню", "сама"}};
         for (String[] r : d) ABOUT.put(Mod.valueOf(r[0]), r[1] + "|" + r[2]);
     }
 
@@ -48,6 +51,7 @@ public class Menu extends Screen {
     private Row press, slide;
     private double startX, startY, lastY;
     private boolean moved;
+    private long pressedAt = 0;
 
     public Menu() { super(Text.literal("Sder alpha")); }
 
@@ -139,14 +143,14 @@ public class Menu extends Screen {
             R.round(c, x, y, COLW, CARD, 8, argb(a, 0x25252E));
             R.round(c, x + 1, y + 1, COLW - 2, CARD - 2, 7, argb(a, 0x121217));
             if (st[1] > 0.02f) R.gradient(c, x, y, COLW, CARD, 8, th[0], th[1], a * st[1]);
-            R.text(c, m.title, x + 8, y + 6, 10, argb(a, 0xFFFFFF));
+            R.text(c, m.title, x + 8, y + 6, 8, argb(a, 0xFFFFFF));
             if (m.opts.length > 0) {       // значок настроек
                 R.round(c, x + COLW - 18, y + 5, 10, 10, 5, argb(a, m.open ? 0xFFFFFF : 0xC8C8D4));
                 R.round(c, x + COLW - 15, y + 8, 4, 4, 2, argb(a, 0x202028));
             }
             String[] lines = about.split("\\|", -1);
             for (int i = 0; i < lines.length; i++)
-                R.text(c, lines[i], x + 8, y + 20 + i * 8, 6, argb(a, st[1] > 0.5f ? 0xF4F4FA : 0xA8A8B4));
+                R.text(c, lines[i], x + 8, y + 19 + i * 8, 5, argb(a, st[1] > 0.5f ? 0xF4F4FA : 0xA8A8B4));
             if (y + CARD > top && y < high) rows.add(new Row(m, null, x, y, CARD));
             int used = CARD + 6;
             if (st[0] > 0.02f) {
@@ -206,6 +210,7 @@ public class Menu extends Screen {
         double x = lx(click.x()), y = ly(click.y());
         press = slide = null;
         moved = false;
+        pressedAt = System.currentTimeMillis();
         startX = x;
         startY = lastY = y;
         boolean onSearch = x > SIDE + 10 && x < WW - 10 && y > 9 && y < 33;
@@ -241,7 +246,8 @@ public class Menu extends Screen {
         press = slide = null;
         if (tap) {
             if (r.o == null) {
-                if (r.m.opts.length > 0 && x > r.x + COLW - 26 && y < r.y + 20) r.m.open = !r.m.open;
+                boolean hold = System.currentTimeMillis() - pressedAt > 400;   // держать = настройки
+                if (r.m.opts.length > 0 && (hold || x > r.x + COLW - 36)) r.m.open = !r.m.open;
                 else r.m.flip();
             } else if (r.o.values != null) {
                 r.o.v = ((int) r.o.v + 1) % r.o.values.length;
@@ -260,6 +266,12 @@ public class Menu extends Screen {
     public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
         scroll[tab] -= vertical * 24;
         return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        if (input.key() == 344) { close(); return true; }   // Right Shift
+        return super.keyPressed(input);
     }
 
     @Override
