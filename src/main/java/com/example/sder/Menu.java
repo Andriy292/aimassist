@@ -115,6 +115,8 @@ public class Menu extends Screen {
             R.text(c, NAMES[t], 34, y + 8, 9, argb(a, t == tab ? 0xFFFFFF : 0xB4B4C0));
         }
         R.text(c, "Другие", 12, 176, 7, argb(a, 0x8A8A96));
+        R.round(c, 18, sideY(6) + 8, 8, 8, 4, argb(a, 0x9A9AA6));
+        R.text(c, "Мои функции", 34, sideY(6) + 8, 9, argb(a, 0xB4B4C0));
         R.gradient(c, 18, sideY(5) + 8, 8, 8, 4, th[0], th[1], a);
         R.text(c, "Themes", 34, sideY(5) + 8, 9, argb(a, 0xB4B4C0));
         R.text(c, "Выйти", 34, WH - 22, 9, argb(a, 0xB4B4C0));
@@ -173,7 +175,7 @@ public class Menu extends Screen {
         c.getMatrices().popMatrix();
     }
 
-    private static int sideY(int t) { return t < 4 ? 60 + t * 27 : t == 4 ? 186 : 213; }
+    private static int sideY(int t) { return t < 4 ? 60 + t * 27 : t == 4 ? 186 : t == 5 ? 213 : 240; }
 
     private void option(DrawContext c, Mod.Opt o, int x, int y, float a) {
         R.round(c, x + 3, y + 1, COLW - 6, optH(o) - 2, 6, argb(a * 0.9f, 0x0F1218));
@@ -219,6 +221,7 @@ public class Menu extends Screen {
         if (x < SIDE) {
             for (int t = 0; t < 5; t++) if (y >= sideY(t) && y < sideY(t) + 24) { tab = t; search.setText(""); }
             if (y >= sideY(5) && y < sideY(5) + 24) theme = (theme + 1) % THEMES.length;
+            if (y >= sideY(6) && y < sideY(6) + 24) client.setScreen(new ScriptScreen(this));
             if (y > WH - 30 && y < WH) close();
             return true;
         }

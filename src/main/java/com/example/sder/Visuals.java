@@ -235,6 +235,7 @@ public class Visuals {
         R.k = mc.getWindow().getFramebufferWidth() / (float) sw;
         hud(c, mc);
         Extras.hud(c, mc);
+        Scripts.hud(c);
         targetStuff(c, mc);
     }
 

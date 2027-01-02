@@ -11,3 +11,10 @@ dependencies {
 }
 
 tasks.withType(JavaCompile).configureEach { options.release = 21 }
+
+// Lua для вкладки «Мои функции», кладётся внутрь jar
+repositories { mavenCentral() }
+dependencies {
+    implementation 'org.luaj:luaj-jse:3.0.1'
+    include 'org.luaj:luaj-jse:3.0.1'
+}

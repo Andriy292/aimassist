@@ -52,6 +52,7 @@ public class Sder implements ClientModInitializer {
             if (mc.player == null || mc.world == null || mc.interactionManager == null) return;
             Sounds.tick(mc);
             Features.tick(mc);
+            Scripts.tick(mc);
         });
 
         HudElementRegistry.addLast(Identifier.of("sderalpha", "hud"),

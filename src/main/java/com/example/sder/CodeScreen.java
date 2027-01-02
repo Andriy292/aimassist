@@ -21,6 +21,11 @@ public class CodeScreen extends Screen {
         this.done = done;
     }
 
+    public CodeScreen(Screen parent, String start, Consumer<String> done) {
+        this(parent, done);
+        text = start;
+    }
+
     @Override
     protected void init() {
         if (box != null) text = box.getText();
@@ -31,7 +36,7 @@ public class CodeScreen extends Screen {
         box.setText(text);
         addDrawableChild(box);
         setInitialFocus(box);
-        addDrawableChild(ButtonWidget.builder(Text.literal("Применить"), b -> {
+        addDrawableChild(ButtonWidget.builder(Text.literal("Сохранить"), b -> {
             client.setScreen(parent);
             done.accept(box.getText());
         }).dimensions(x, height - 26, w / 2 - 2, 20).build());
@@ -42,7 +47,7 @@ public class CodeScreen extends Screen {
     @Override
     public void render(DrawContext c, int mx, int my, float delta) {
         super.render(c, mx, my, delta);
-        c.drawCenteredTextWithShadow(textRenderer, "Код ротации", width / 2, 7, 0xFFFF6EC7);
+        c.drawCenteredTextWithShadow(textRenderer, "Редактор кода", width / 2, 7, 0xFFFF6EC7);
     }
 
     @Override
